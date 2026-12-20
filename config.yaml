@@ -1,0 +1,253 @@
+# Jarvis configuration. Secrets (API keys) live in .env, never in this file.
+#
+# The brain is cloud only: free AI services, no language model on this laptop.
+# Model IDs were checked against the providers' own docs on 2026-12-13. Providers
+# rename models often: run `.venv\Scripts\python scripts\list_models.py` now and
+# then, and update the IDs here if any show as MISSING.
+
+assistant:
+  name: Jarvis
+  user_name: ""                 # what Jarvis calls you; leave empty for no name (it is sent to the AI provider)
+  voice_gender: female          # grammar Jarvis uses for itself in Hindi; match the voices below
+  languages: [en, hi]           # English + Hindi/Hinglish
+  greet_on_start: true          # say a short hello when Jarvis starts
+  listen_timeout_s: 6           # after "Hey Jarvis", give up if you say nothing
+  follow_up_seconds: 5          # keep listening this long after answering, no wake word needed
+  max_history_turns: 8          # past turns sent to the AI so it can follow the conversation
+  history_reset_min: 10         # start a fresh conversation after this much silence
+
+performance:                    # keep the laptop responsive (i5-12500H: 4 fast + 8 efficient cores)
+  boost_while_answering: true   # full CPU speed only while answering; normal when idle
+  onnx_threads: 2               # Piper voices
+  whisper_threads: 4            # local speech-to-text fallback
+  whisper_compute_type: int8
+
+audio:
+  input_device: auto            # auto = Windows default, but the laptop's own mic instead of a Bluetooth one
+                                # (an open Bluetooth mic drops your headphones to phone-call quality)
+  output_device: auto           # auto = Windows default, follows you when you plug in or connect headphones
+                                # both also accept part of a device name, e.g. "Microphone Array"
+  raw_mic: true                 # skip the ASUS/Windows noise processing: it silences quiet speech
+  chime: true                   # short sound when Jarvis hears "Hey Jarvis"
+
+wake_word:
+  name: hey_jarvis
+  model_file: models/wakeword/hey_jarvis_v0.1.onnx
+  melspec_file: models/wakeword/melspectrogram.onnx
+  embedding_file: models/wakeword/embedding_model.onnx
+  threshold: 0.5                # higher = fewer false wake-ups, lower = easier to wake
+  threshold_while_talking: 0.3  # easier to interrupt: Jarvis's own voice is filtered out, so little else can trigger it
+
+vad:                            # decides when you start and stop talking
+  model_file: models/vad/silero_vad.onnx
+  threshold: 0.5
+  end_silence_ms: 600           # this much silence = you finished; raise it if Jarvis cuts you off
+  early_ms: 300                 # start transcribing at this much silence, while making sure you've finished (0 = off)
+  min_speech_ms: 200            # shorter sounds (a cough, a click) are ignored
+  max_utterance_s: 20
+  dictation_silence_ms: 900     # the same as end_silence_ms, while you are dictating
+  pre_roll_ms: 300              # audio kept from just before you started talking
+
+stt:                            # speech-to-text
+  provider: groq                # only what you say after "Hey Jarvis" is sent
+  fallback: local               # local | none. Used when Groq is unreachable or over its limit
+  groq:
+    # Free: 100 pieces of speech a day for each model, and 10 a minute. When the first has run out, the second takes over.
+    models: [whisper-large-v3-turbo, whisper-large-v3]
+    timeout_s: 6
+    # Recordings ("summarise my lecture") also go there, after your yes. Free: 30 minutes of sound an hour and 2 hours a day
+    # for each model. What doesn't fit waits for the next hour.
+    sound_per_hour_s: 1800
+    sound_per_day_s: 7200
+    keep_for_commands_s: 600    # of the first model's share, so a long recording never makes your commands slow
+  cloudflare:                   # takes over your commands when both of Groq's are used up, if you have added its key. Never recordings
+    model: "@cf/openai/whisper-large-v3-turbo"   # about 4 of the 10,000 neurons per command
+    timeout_s: 6
+  local:
+    model: small                # a speech model, not a language model; loaded only if it is ever needed
+    model_dir: models/whisper/small
+    hf_repo: Systran/faster-whisper-small
+    beam_size: 1
+
+tts:                            # text-to-speech, runs on this laptop. The app (Settings > Voice) can switch voices
+  voices:
+    en:
+      name: en_GB-jenny_dioco-medium   # Jenny: a calm, warm British woman
+      model_file: models/piper/en_GB-jenny_dioco-medium.onnx
+    hi:
+      name: hi_IN-priyamvada-medium    # Priyamvada: a Hindi-speaking woman
+      model_file: models/piper/hi_IN-priyamvada-medium.onnx
+  more_voices: [en_GB-cori-medium]     # also downloaded, to try in the app. Any name from huggingface.co/rhasspy/piper-voices
+  length_scale: 1.05            # >1 slower, <1 faster speech. A little slower sounds calmer
+
+brain:                          # free cloud models, tried top to bottom
+  order: [groq, cloudflare, gemini, openrouter]   # the two that never learn from what you say come first
+  # A picture ("what am I holding?") goes to the first model below marked "sees: true" that you have a key for. Groq and
+  # Cloudflare come first because they don't learn from your pictures; Google may, on its free plan.
+  # Once Jarvis has read your mail, that conversation only goes to these, because they don't learn from it.
+  for_private: [groq, cloudflare]
+  first_word_timeout_s: 5       # no answer by then = try the next model
+  # Questions about the world ("who won yesterday?") are looked up on the internet by these, first to last. The service does
+  # the searching itself, which only Groq's two gpt-oss models offer for free. The small one first, to spare the big one for talking;
+  # in Hindi the big one is clearly better.
+  look_up_with:
+    en: [groq/openai/gpt-oss-20b, groq/openai/gpt-oss-120b]
+    hi: [groq/openai/gpt-oss-120b, groq/openai/gpt-oss-20b]
+  # For talking, these go first, in this order; then the rest in the order above. Gemma's Hindi is better than the small gpt-oss's.
+  talk_first: [groq/openai/gpt-oss-120b, "cloudflare/@cf/google/gemma-4-26b-a4b-it", groq/openai/gpt-oss-20b]
+  keep_for_look_ups: 25         # of each of those two a day: with fewer left, talking goes to the other services first
+  max_output_tokens: 800        # thinking plus answer; the persona keeps answers short
+  providers:
+    groq:                       # fastest. Free: 100 requests and 200,000 tokens a day per model, and 8,000 tokens a minute
+      base_url: https://api.groq.com/openai/v1
+      api_key_env: GROQ_API_KEY
+      models:
+        # `name` and `about` are what the app's Guide says about a model
+        - id: openai/gpt-oss-120b     # best Hindi and tool use of Groq's three free models in our test
+          name: GPT-OSS 120B
+          about: The main one. It answers most questions, uses Jarvis's tools and speaks the best Hindi. It can also look things up on the internet.
+          params: {reasoning_effort: low, include_reasoning: false}
+          params_hi: {reasoning_effort: medium}   # in Hindi it gets names and facts wrong without some thought; costs ~0.4 s
+          requests_per_day: 100
+        - id: openai/gpt-oss-20b
+          name: GPT-OSS 20B
+          about: Looks up news, prices and scores on the internet, and helps out with talking.
+          params: {reasoning_effort: low, include_reasoning: false}
+          requests_per_day: 100
+        - id: qwen/qwen3.8-27b        # very fast but weak Hindi; last resort for talking, first choice for pictures
+          name: Qwen 3.8 27B
+          about: Looks at camera pictures. Its Hindi is weak, so it only talks when nothing else is left.
+          params: {reasoning_effort: none}
+          sees: true
+          last_resort: true           # for talking, every other service goes first
+          requests_per_day: 100       # 8,000 tokens a minute is 2 or 3 pictures
+    cloudflare:                 # the biggest free share: 10,000 "neurons" a day, new at 5:30 in the morning in India. It keeps nothing
+      base_url: https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1
+      api_key_env: CLOUDFLARE_API_TOKEN
+      account_env: CLOUDFLARE_ACCOUNT_ID
+      models:
+        - id: "@cf/google/gemma-4-26b-a4b-it" # best of the free ones in our test on 2026-12-20: right tools, good Hindi, cheap.
+          name: Gemma 4 26B
+          about: Second for talking, with good Hindi. It looks at pictures too. Cloudflare's two models share about 600 free answers a day.
+          params: {chat_template_kwargs: {enable_thinking: false}, options: {rejectIfBusy: true}}   # (glm-4.7-flash claimed to have done things it hadn't)
+          sees: true
+        - id: "@cf/openai/gpt-oss-120b"       # the same AI as Groq's best, but 3 times the neurons; for when the first is busy
+          name: GPT-OSS 120B at Cloudflare
+          about: The same AI as the main one, for when Groq is used up and Gemma is busy.
+          params: {reasoning_effort: low, options: {rejectIfBusy: true}}
+    gemini:                     # Google may use free-tier content to improve its products
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      api_key_env: GEMINI_API_KEY
+      models:
+        - id: gemini-3.5-flash-lite
+          name: Gemini 3.5 Flash-Lite
+          about: More answers, also about pictures, when Groq and Cloudflare are used up. Never gets your mails or resumes.
+          params: {reasoning_effort: minimal}
+          sees: true
+          requests_per_day: null      # Google no longer publishes it; yours is at aistudio.google.com/rate-limit
+        - id: gemini-3.1-flash-lite   # has a free allowance of its own
+          name: Gemini 3.1 Flash-Lite
+          about: Google's older one, with a free share of its own.
+          params: {reasoning_effort: minimal}
+          sees: true
+    openrouter:                 # 50 requests a day in total
+      base_url: https://openrouter.ai/api/v1
+      api_key_env: OPENROUTER_API_KEY
+      models:
+        - id: google/gemma-4-31b-it:free
+          name: Gemma 4 31B at OpenRouter
+          about: A reserve for talking and pictures. It shares its free answers with the next one.
+          sees: true
+          requests_per_day: 50
+        - id: nvidia/nemotron-3.5-lightning:free
+          name: Nemotron 3.5 Lightning
+          about: The very last reserve.
+          requests_per_day: 50
+          params: {reasoning: {enabled: false}}   # it thinks until its space is used up, and then says nothing
+
+web:                            # websites open in your default browser
+  country: India                # prices, news and times of day are looked up for this country
+  search_with: google           # for a plain "search for ..."; one of the sites below
+  search_links:                 # "search earbuds on Amazon". {q} becomes what you asked for; add your own sites here
+    google: https://www.google.com/search?q={q}
+    youtube: https://www.youtube.com/results?search_query={q}
+    amazon: https://www.amazon.in/s?k={q}
+    flipkart: https://www.flipkart.com/search?q={q}
+    wikipedia: https://en.wikipedia.org/w/index.php?search={q}
+    google maps: https://www.google.com/maps/search/{q}
+    google images: https://www.google.com/search?udm=2&q={q}
+    google news: https://news.google.com/search?q={q}
+    stack overflow: https://stackoverflow.com/search?q={q}
+    github: https://github.com/search?q={q}
+    reddit: https://www.reddit.com/search/?q={q}
+    spotify: https://open.spotify.com/search/{q}
+    twitter: https://x.com/search?q={q}
+    linkedin: https://www.linkedin.com/search/results/all/?keywords={q}
+    instagram: https://www.instagram.com/explore/search/keyword/?q={q}
+    imdb: https://www.imdb.com/find/?q={q}
+    gmail: "https://mail.google.com/mail/u/0/#search/{q}"
+    google drive: https://drive.google.com/drive/search?q={q}
+  pages:                        # sites you can open by name, besides the ones above
+    gmail: https://mail.google.com
+    google drive: https://drive.google.com
+    google calendar: https://calendar.google.com
+    google docs: https://docs.google.com
+    google sheets: https://sheets.google.com
+    google meet: https://meet.google.com
+    google photos: https://photos.google.com
+    google translate: https://translate.google.com
+    google maps: https://www.google.com/maps
+    whatsapp web: https://web.whatsapp.com
+    chatgpt: https://chatgpt.com
+    gemini: https://gemini.google.com
+    claude: https://claude.ai
+    perplexity: https://www.perplexity.ai
+    netflix: https://www.netflix.com
+    prime video: https://www.primevideo.com
+    hotstar: https://www.hotstar.com
+
+mail:                           # your Gmail, only for reading. Address and app password are in .env
+  server: imap.gmail.com
+  address_env: GMAIL_ADDRESS
+  password_env: GMAIL_APP_PASSWORD
+  ids: ""                       # the mail IDs you send from, with commas between them. Easier in the app: Settings > Your Gmail
+  write_in: comet               # new mails open in this browser; if it isn't installed, in your normal one
+
+weather:
+  home: ""                      # your city, e.g. Pune. Or just tell Jarvis "I live in Pune" and it remembers
+
+privacy:
+  log_transcripts: false        # true = also write what you and Jarvis say to logs/jarvis.log
+  # There is no switch for these, because they never change: sound and camera pictures are not saved (a photo is, when you
+  # ask for one), and a camera picture only leaves the laptop when you ask about it ("what am I holding?").
+
+safety:                         # Jarvis can't change this section itself. What always needs your yes is listed in README.md
+  kill_switch_hotkey: ctrl+alt+j   # stops speech, typing, clicking and a coming shutdown. So does pushing the mouse into a corner
+  always_ask: []                # more tools that need your yes every time, e.g. [type_text, press_keys, mouse, edit_file]
+  answer_timeout_s: 10          # no answer to "Shut down the laptop?" within this time means no
+  notifications: true           # also show questions and finished timers as a Windows notification, with Yes and No buttons
+  screen_agent_max_steps: 15    # Phase 5
+
+app:                            # the window with the orb (app.pyw). Jarvis itself runs without it
+  open_with_jarvis: false       # open the app whenever Jarvis starts (also in the app: Settings > General)
+
+camera:                         # all of this is off until you switch it on: by voice, in the app, or from the icon by the clock
+  index: 0                      # which camera, if there are several
+  width: 320                    # watching works on small pictures, which keeps the laptop cool ...
+  height: 240
+  photo_width: 1280             # ... "what am I holding?" takes one larger picture
+  photo_height: 720
+  greet: false                  # "Welcome back" when you sit down. It must know your face first: say "learn my face"
+  lock_when_away: false         # lock Windows when you have left
+  lock_after_s: 60              # ... after this many seconds without your face, the keyboard or the mouse
+  pause_media_when_away: false  # pause music and videos when you look away, and go on when you look back
+  # Hand control (the pointer follows your finger) always starts switched off.
+  face_finder: models/vision/face_detection_yunet_2023mar.onnx
+  face_recogniser: models/vision/face_recognition_sface_2021dec.onnx
+  hand_tracker: models/vision/hand_landmarker.task
+
+logging:
+  level: INFO
+  dir: logs
+  max_bytes: 2000000
+  backups: 3

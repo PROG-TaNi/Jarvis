@@ -1,0 +1,493 @@
+"""Simple commands that Jarvis understands by itself: instant, free, and they work offline too.
+
+Only a whole phrase counts. "Open Notepad" is a simple command; "open Notepad and write a poem" goes to the AI.
+The words are in English, Hinglish and Hindi, because speech-to-text writes all three.
+"""
+from __future__ import annotations
+
+import re
+from typing import Callable
+
+from stt.phrases import normalise
+from tools import apps
+from tools.base import Call, Problem, nfc
+from tools.names import SURE, best
+
+# --- numbers and lengths of time -------------------------------------------------------------------
+
+_NUMBERS: dict[str, float] = {nfc(word): value for value, words in {
+    0: "zero शून्य ज़ीरो जीरो", 1: "one a an ek एक", 2: "two दो", 3: "three teen तीन", 4: "four char chaar चार", 5: "five paanch panch पाँच पांच",
+    6: "six chhe che छह छः छे", 7: "seven saat सात", 8: "eight aath आठ", 9: "nine nau नौ", 10: "ten das दस", 11: "eleven gyarah ग्यारह",
+    12: "twelve barah baarah बारह", 13: "thirteen तेरह", 14: "fourteen चौदह", 15: "fifteen pandrah पंद्रह पन्द्रह", 16: "sixteen सोलह",
+    17: "seventeen सत्रह", 18: "eighteen अठारह", 19: "nineteen उन्नीस", 20: "twenty bees बीस", 25: "pachees pachis पच्चीस", 30: "thirty tees तीस",
+    35: "पैंतीस", 40: "forty chalis chaalis चालीस", 45: "पैंतालीस", 50: "fifty pachas pachaas पचास", 55: "पचपन", 60: "sixty साठ", 65: "पैंसठ",
+    70: "seventy sattar सत्तर", 75: "पचहत्तर", 80: "eighty assi अस्सी", 85: "पचासी", 90: "ninety nabbe नब्बे", 95: "पंचानवे", 100: "hundred sau सौ",
+    0.5: "half aadha aadhe आधा आधे", 1.5: "dedh डेढ़", 2.5: "dhai dhaai ढाई", 1.25: "सवा"}.items() for word in words.split()}
+_WORDS = "|".join(sorted(_NUMBERS, key=len, reverse=True))
+_N = rf"(?:\d+(?:\.\d+)?|(?:साढ़े |sadhe |half )?(?:{_WORDS})(?: (?:one|two|three|four|five|six|seven|eight|nine|hundred))?)"
+
+_UNITS = {3600: "hours?|hrs?|ghante|ghanta|ghanton|घंटे|घंटा|घण्टे|घण्टा|घंटों", 60: "minutes?|mins?|minat|मिनट|मिनिट|मिनटों",
+          1: "seconds?|secs?|sekand|सेकंड|सेकेंड|सेकण्ड"}
+_PIECE = re.compile(nfc(rf"(?:(?P<n>{_N}) (?:and (?P<half>a half) )?)?(?:(?P<h>{_UNITS[3600]})|(?P<m>{_UNITS[60]})|(?P<s>{_UNITS[1]}))"
+                        rf"(?P<half2> and a half| and half)?"))
+
+
+def number(text: str) -> float:
+    """"fifty", "twenty five", "half a", "साढ़े तीन", "12" -> a number."""
+    words = nfc(text).split()
+    if words[0] in (nfc("साढ़े"), "sadhe"):
+        return number(" ".join(words[1:])) + 0.5
+    if words[0] == "half":
+        return 0.5
+    values = [float(w) if w[0].isdigit() else _NUMBERS[w] for w in words]
+    return values[0] * 100 if values[1:] == [100] else sum(values)
+
+
+def duration(text: str) -> float | None:
+    """"1 hour 30 minutes", "half an hour", "डेढ़ घंटे" -> seconds. None if there is anything else in the text."""
+    total, rest = 0.0, text.strip()
+    while rest:
+        if not (m := _PIECE.match(rest)):
+            return None
+        unit = 3600 if m["h"] else 60 if m["m"] else 1
+        total += ((number(m["n"]) if m["n"] else 1) + (0.5 if m["half"] or m["half2"] else 0)) * unit
+        rest = re.sub(nfc(r"^(?:and|aur|और)\b\s*"), "", rest[m.end():].strip())
+    return total or None
+
+
+# --- the phrases --------------------------------------------------------------------------------------
+
+_MACROS = {
+    "<DO>": "(?:karo|kar do|kardo|kar de|kar dena|karna|kijiye|kar|करो|कर दो|कर दे|कर देना|करना|कीजिए|कर दीजिए|करिए)",
+    "<THE>": "(?:the |my |this |that )?",
+    "<PC>": "(?:laptop|computer|pc|system|machine|लैपटॉप|लैपटाप|कंप्यूटर|कम्प्यूटर|पीसी|सिस्टम)",
+    "<PCT>": "(?: ?(?:percent|per cent|प्रतिशत|परसेंट|फ़ीसदी|फीसदी))?",
+    "<N>": f"(?P<n>{_N})",
+    "<WIFI>": "(?:wi ?fi|internet|वाई ?फ़ाई|वाई ?फाई|इंटरनेट)",
+    "<SONG>": "(?:music|songs?|videos?|track|playback|movie|gaana|gana|gaane|gane|गाना|गाने|म्यूज़िक|म्यूजिक|वीडियो|सॉन्ग|मूवी)",
+    "<ON>": "(?P<on>on|chalu|चालू|ऑन)", "<OFF>": "(?:off|band|बंद|ऑफ़|ऑफ)",
+    "<TIMER>": "(?:timers?|alarms?|countdown|टाइमर|अलार्म)",
+    "<SET>": "(?:set|start|create|put|make|add|give me)",
+    "<LAGAO>": "(?: (?:lagao|laga do|laga de|lagana|set <DO>|start <DO>|shuru <DO>|लगाओ|लगा दो|लगा दे|लगाना|लगा दीजिए|सेट <DO>|शुरू <DO>|चालू <DO>|स्टार्ट <DO>))?",
+    "<KHOL>": "(?:kholo|khol do|khol de|kholna|open <DO>|chalao|chala do|chalu <DO>|start <DO>|खोलो|खोल दो|खोल दे|खोलना|खोलिए|खोल दीजिए|ओपन <DO>|चलाओ|"
+              "चला दो|चालू <DO>|स्टार्ट <DO>)",
+    "<BAND>": "(?:band <DO>|close <DO>|बंद <DO>|क्लोज़ <DO>|क्लोज <DO>)",
+    "<THIS>": "(?:this|it|that|the|this window|the window|current window|yeh|ye|isko|ise|यह|ये|इसे|इसको|यह विंडो|ये विंडो|विंडो|window)",
+}
+
+
+def _compile(pattern: str) -> re.Pattern:
+    while (expanded := re.sub("<[A-Z]+>", lambda m: _MACROS.get(m[0], m[0]), pattern)) != pattern:
+        pattern = expanded
+    return re.compile(nfc(pattern), re.I)
+
+
+_RULES: list[tuple[re.Pattern, Callable]] = []
+
+
+def _rule(make: Callable | Call, *patterns: str) -> None:
+    """`make` turns a match into a tool call, or into None if it's better left to the AI."""
+    for pattern in patterns:
+        _RULES.append((_compile(pattern), (lambda m, ctx, call=make: Call(call.name, dict(call.args))) if isinstance(make, Call) else make))
+
+
+def _a_level(tool: str, noun: str, step: int, up: str, down: str) -> None:
+    """Volume and brightness work the same way."""
+    def change(sign: int) -> Callable:
+        return lambda m, ctx: Call(tool, {"change": sign * (round(number(m["n"])) if m["n"] else step)})
+
+    def level(m, ctx) -> Call | None:
+        return Call(tool, {"level": round(number(m["n"]))}) if 0 <= number(m["n"]) <= 100 else None
+
+    noun = f"<THE>(?:{noun})"
+    by = "(?:(?: by)? <N><PCT>)?"
+    _rule(Call(tool, {"level": 100}), f"(?:set |turn |put )?{noun}(?: to| at| up)? (?:max|maximum|full|फुल|फ़ुल|पूरा|poora)(?: <DO>)?", f"(?:full|max|maximum) {noun}")
+    _rule(Call(tool, {"level": 50}), f"(?:set |turn |put )?{noun}(?: to| at)? (?:half|aadha|aadhi|आधा|आधी)(?: <DO>)?", f"half {noun}")
+    _rule(level, f"(?:set |put |turn |change |make |bring |keep )?{noun}(?: level)?(?:(?: up| down)? (?:to|at|ko|को))? <N><PCT>(?: (?:par|pe|पर|पे))?(?: (?:set |सेट )?<DO>| rakho| रखो)?",
+          f"(?:increase|raise|decrease|reduce|lower) {noun} to <N><PCT>", f"(?:turn|bring) (?:up|down) {noun} to <N><PCT>")
+    _rule(change(1), f"(?:turn|crank|bring) up {noun}{by}", f"(?:turn|crank|bring) {noun} up{by}", f"(?:increase|raise|boost) {noun}{by}", f"{noun} (?:up|higher|अप){by}",
+          f"{noun}(?: ko| को)?(?: thoda| थोड़ा| थोड़ी| aur| और)?(?: <N><PCT>)? (?:badhao|badha do|badha de|badhana|tez <DO>|zyada <DO>|up <DO>|बढ़ाओ|बढ़ा दो|बढ़ा दे|बढ़ाना|"
+          f"तेज़ <DO>|तेज <DO>|ज़्यादा <DO>|ज्यादा <DO>|अप <DO>)", f"(?:make it )?(?:{up})(?P<n>)?")
+    _rule(change(-1), f"(?:turn|bring) down {noun}{by}", f"(?:turn|bring) {noun} down{by}", f"(?:decrease|reduce|lower) {noun}{by}", f"{noun} (?:down|lower|डाउन){by}",
+          f"{noun}(?: ko| को)?(?: thoda| थोड़ा| थोड़ी| aur| और)?(?: <N><PCT>)? (?:kam <DO>|ghatao|ghata do|dheere <DO>|dheemi <DO>|down <DO>|कम <DO>|घटाओ|घटा दो|धीमा <DO>|"
+          f"धीमी <DO>|धीरे <DO>|डाउन <DO>)", f"(?:make it )?(?:{down})(?P<n>)?")
+    _rule(Call(tool), f"(?:whats|what is|check|tell me) {noun}(?: level| at)?", f"{noun} (?:kitna hai|kitni hai|कितना है|कितनी है)")
+
+
+_SOUND = "volume|sound|audio|awaaz|awaz|aawaz|avaaz|आवाज़|आवाज|वॉल्यूम|वॉल्युम|वाल्यूम|वोल्यूम|साउंड"
+_rule(Call("volume", {"mute": True}), f"mute(?: it| this| that| <THE>(?:{_SOUND}|speakers?|<PC>))?", f"(?:(?:{_SOUND}|<PC>)(?: ko| को)? )?(?:mute|म्यूट)(?: <DO>)?",
+      f"(?:turn|switch) off <THE>(?:{_SOUND})", f"(?:{_SOUND}) (?:off|<OFF> <DO>)")
+_rule(Call("volume", {"mute": False}), f"un ?mute(?: it| this| that| <THE>(?:{_SOUND}|speakers?|<PC>))?", "(?:un ?mute|अनम्यूट)(?: <DO>)?", f"(?:turn|switch) on <THE>(?:{_SOUND})",
+      f"(?:{_SOUND}) (?:on|(?:chalu|on|चालू|ऑन) <DO>)", "(?:mute|म्यूट) (?:hatao|hata do|हटाओ|हटा दो)")
+_a_level("volume", _SOUND, 10, "louder|turn it up", "quieter|softer|turn it down|dheere|धीरे")
+_a_level("brightness", "(?:screen )?brightness|(?:screen ki |स्क्रीन की )?(?:roshni|brightness|ब्राइटनेस|रोशनी)", 20, "brighter|brighten (?:it|<THE>screen)|make the screen brighter",
+         "darker|dimmer|dim (?:it|<THE>screen)|make the screen (?:darker|dimmer)")
+
+_rule(Call("media", {"action": "pause"}), "(?:pause|पॉज़|पॉज|पोज़)(?: (?:it|this|that|<THE><SONG>)| <DO>)?", "stop <THE>(?:<SONG>|playing)",
+      "<SONG>(?: ko| को)? (?:roko|rok do|rok de|pause <DO>|stop <DO>|band <DO>|रोको|रोक दो|रोक दे|पॉज़ <DO>|पॉज <DO>|स्टॉप <DO>|बंद <DO>)")
+_rule(Call("media", {"action": "play"}), "(?:play|resume|un ?pause|continue|प्ले)(?: (?:it|playing)| <DO>)?", "(?:resume|continue) <THE><SONG>", "(?:phir se|wapas|फिर से|वापस) (?:chalao|चलाओ|चला दो)")
+_rule(Call("media", {"action": "next"}), "(?:play )?(?:the )?next(?: one| <SONG>)?", "skip(?: (?:it|this|that|<THE><SONG>|this one))?", "change the song",
+      "(?:agla|agle|next|अगला|अगले|नेक्स्ट) (?:<SONG>|wala|वाला)(?: (?:chalao|chala do|lagao|laga do|bajao|चलाओ|चला दो|लगाओ|लगा दो|बजाओ))?", "(?:नेक्स्ट|next) <DO>",
+      "<SONG> (?:badlo|badal do|बदलो|बदल दो)")
+_rule(Call("media", {"action": "previous"}), "(?:play )?(?:the )?previous(?: one| <SONG>)?", "go back (?:a|one) (?:song|track)",
+      "(?:pichla|pichle|पिछला|पिछले) (?:<SONG>|wala|वाला)(?: (?:chalao|chala do|lagao|laga do|bajao|चलाओ|चला दो|लगाओ|लगा दो|बजाओ))?")
+_SPOTIFY = "(?: (?:on|in|from|using|with) (?:my )?spotify)"
+_CHALAO = "(?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play <DO>|चलाओ|चला दो|बजाओ|बजा दो|लगाओ|लगा दो|सुनाओ|सुना दो|प्ले <DO>)"
+_GAANE = "(?:gaana|gana|gaane|gane|music|songs?|गाना|गाने|म्यूज़िक|म्यूजिक|सॉन्ग)"
+_rule(Call("play_music"), f"(?:do you )?(?:play|put on|start)(?: me| us)? (?:some |any |a few |my )(?:(?:good|nice|random|liked|favou?rite|more) )?(?:songs?|music|tunes){_SPOTIFY}?",
+      f"(?:do you )?(?:play|put on|start) (?:(?:the|a|something) ?)?(?:music|songs?)?{_SPOTIFY}", f"(?:play|put on) something(?: nice| good)?{_SPOTIFY}?",
+      f"(?:spotify|स्पॉटिफ़ाई|स्पॉटिफाई|स्पॉटीफाई) (?:par|pe|पर|पे) (?:(?:koi|kuch|कोई|कुछ) )?(?:(?:accha|achha|acche|अच्छा|अच्छे)(?: sa| सा)? )?{_GAANE} {_CHALAO}",
+      f"(?:koi|kuch|कोई|कुछ) (?:(?:accha|achha|acche|अच्छा|अच्छे)(?: sa| सा)? )?{_GAANE} {_CHALAO}")
+_rule(Call("media", {"action": "play"}), f"(?:play|start) <THE>music", f"(?:gaana|gana|gaane|गाना|गाने|म्यूज़िक|म्यूजिक|music) {_CHALAO}")   # goes on, or starts your liked songs
+_rule(Call("media", {"action": "what_is_playing"}), "(?:whats|what is) (?:playing|this song|the name of this song)", "(?:what|which) song is (?:this|that|playing|on)",
+      "(?:(?:yeh|ye|यह|ये) )?(?:kaun ?sa|konsa|कौन ?सा) (?:gaana|gana|song|गाना|सॉन्ग) (?:hai|chal raha hai|baj raha hai|है|चल रहा है|बज रहा है)")
+
+_rule(lambda m, ctx: Call("wifi", {"on": bool(m["on"])}), "(?:turn|switch) (?:<ON>|off) <THE><WIFI>", "(?:turn|switch) <THE><WIFI> (?:<ON>|off)", "<THE><WIFI>(?: ko| को)? (?:<ON>|<OFF>)(?: <DO>)?",
+      "(?:(?P<on>enable|connect)|disable|disconnect) <THE><WIFI>")
+
+_BATTERY = "(?:battery|charge|बैटरी|चार्ज)"
+_rule(Call("computer_status", {"about": "battery"}), f"(?:whats |what is |hows |how is |check )?<THE>{_BATTERY}(?: (?:level|status|percentage|percent|life|left))?",
+      f"how much {_BATTERY}(?: (?:is|do i have|have i got|does it have))?(?: left| remaining)?", "is (?:it|<THE><PC>) charging",
+      f"{_BATTERY} (?:kitni|kitna|कितनी|कितना)(?: percent| प्रतिशत| परसेंट)?(?: (?:hai|bachi hai|bachi|है|बची है|बची))?", f"(?:kitni|कितनी) {_BATTERY} (?:hai|bachi hai|है|बची है)")
+_rule(Call("computer_status", {"about": "performance"}), "(?:whats |what is |hows |how is |check )?<THE>(?:cpu|processor|ram|memory)(?: (?:usage|use|load|status))?",
+      "how much (?:ram|memory) (?:is|am i)(?: being)? (?:used|using|free|left)", "(?:hows|how is) <THE><PC>(?: doing| running)?")
+_rule(Call("computer_status", {"about": "network"}), "am i (?:online|connected)(?: to the internet)?", "is <THE><WIFI> (?:on|working|connected)", "(?:which|what) (?:wifi|network) (?:am i on|is this)")
+
+_rule(lambda m, ctx: Call("screenshot", {"area": "window"} if m["window"] else {}), "(?:(?:take|grab|capture|get|click|save) )?(?:a |the |me a )?screen ?shot(?: of)?(?: <THE>(?:(?P<window>window)|screen|page))?",
+      "capture <THE>(?:(?P<window>window)|screen)", "(?:ek |एक )?(?:screen ?shot|स्क्रीन ?शॉट) (?:lo|le lo|lelo|lena|le|khicho|nikalo|लो|ले लो|लेना|ले|खींचो|निकालो)(?P<window>)?")
+
+_rule(Call("power", {"action": "cancel"}), "(?:cancel|stop|abort) (?:the )?(?:shut ?down|restart|reboot|sleep)", "(?:shut ?down|restart|शटडाउन|रीस्टार्ट) (?:cancel|कैंसल|कैंसिल|रद्द) <DO>")
+_rule(Call("power", {"action": "lock"}), "lock(?: (?:it|<THE>(?:screen|<PC>)))?", "(?:(?:screen|<PC>|स्क्रीन)(?: ko| को)? )?(?:lock|लॉक) <DO>")
+_rule(Call("power", {"action": "sleep"}), "(?:put|send) (?:it|<THE><PC>) to sleep", "sleep <THE><PC>", "<PC>(?: ko| को)? (?:sula do|sleep <DO>|सुला दो|स्लीप <DO>|स्लीप मोड में डालो)")
+_rule(Call("power", {"action": "shut_down"}), "shut ?down(?: (?:it|<THE><PC>))?", "(?:power|switch|turn) off <THE><PC>", "(?:power|switch|turn) <THE><PC> off",
+      "<PC>(?: ko| को)? (?:band|shut ?down|off|बंद|शट ?डाउन|ऑफ़|ऑफ) <DO>", "(?:shut ?down|शट ?डाउन) <DO>")
+_rule(Call("power", {"action": "restart"}), "(?:restart|reboot)(?: (?:it|<THE><PC>))?", "(?:<PC>(?: ko| को)? )?(?:restart|reboot|रीस्टार्ट|रिस्टार्ट) <DO>")
+
+_rule(Call("clock", {"about": "time"}), "(?:(?:whats|what is|tell me|check) )?(?:the )?(?:current )?time(?: is it)?(?: right)?", "what time is it", "do you (?:have|know) the time",
+      "(?:(?:abhi|अभी) )?(?:time|samay|टाइम|समय)(?: kya| क्या)?(?: (?:hua|ho raha|हुआ|हो रहा|हो गया))?(?: (?:hai|है))?(?: (?:batao|बताओ))?",
+      "(?:(?:abhi|अभी) )?(?:kitne|कितने) (?:baje|बजे)(?: (?:hain|hai|हैं|है|रहे हैं))?")
+_rule(Call("clock", {"about": "date"}), "(?:(?:whats|what is|tell me) )?(?:the |todays )?date(?: is it)?(?: today)?", "what (?:date|day) is (?:it|today)(?: today)?",
+      "(?:whats|what is) todays (?:date|day)", "(?:aaj|आज)(?: ki| की)? (?:kya |kaunsi |kaun si |kaun ?sa |konsa |क्या |कौन सी |कौन ?सा )?(?:tareekh|tarikh|date|din|day|तारीख़|तारीख|दिन|डेट)(?: (?:kya|क्या))?(?: (?:hai|है))?")
+
+
+def _set_timer(m, ctx) -> Call | None:
+    if not (seconds := duration(m["d"])):
+        return None
+    label = (m.groupdict().get("label") or "").strip()
+    return Call("timer", {"action": "set", "seconds": seconds} | ({"label": label} if label else {}))
+
+
+def _if_timer(call: Call) -> Callable:
+    return lambda m, ctx: call if ctx.timers.left() else None
+
+
+_rule(_set_timer, "(?:<SET> )?(?:me )?(?:a |an |the |another )?<TIMER>(?: for| of)? (?P<d>.+?)(?: (?:for|called|named) (?P<label>.+))?",
+      "(?:<SET> )?(?:me )?(?:a |an |another )?(?P<d>.+?) <TIMER>(?: (?:for|called|named) (?P<label>.+))?", "remind me in (?P<d>.+?) (?:to|about) (?P<label>.+)",
+      "remind me (?:to|about) (?P<label>.+) in (?P<d>.+)", "in (?P<d>.+?) remind me (?:to|about) (?P<label>.+)", "(?:wake|call) me(?: up)? in (?P<d>.+)",
+      "(?P<d>.+?)(?: (?:ka|ke|ki|का|के|की))?(?: (?:liye|लिए))?(?: (?:ek|एक))? <TIMER><LAGAO>")
+_rule(Call("timer", {"action": "cancel"}), "(?:cancel|stop|delete|clear|remove|turn off|end) (?:all )?<THE><TIMER>", "<TIMER> (?:cancel|band|stop|बंद|कैंसल|कैंसिल|रद्द) <DO>", "<TIMER> (?:hatao|hata do|हटाओ|हटा दो)")
+_rule(_if_timer(Call("timer", {"action": "check"})), "(?:how much time|how long)(?: (?:is|do i have))? left(?: on <THE><TIMER>)?", "(?:check )?<THE><TIMER>(?: status| check)?",
+      "(?:<TIMER>(?: mein| में)? )?(?:kitna|कितना) (?:time|samay|समय|टाइम) (?:bacha hai|baki hai|बचा है|बाकी है|बाक़ी है)")
+
+_rule(Call("dictation", {"on": True}), "(?:(?:start|begin|take|turn on|enable) )?(?:the )?(?:dictation|dictating)(?: mode)?", "(?:type|write)(?: down)? (?:what|everything) i say",
+      "(?:dictation|डिक्टेशन)(?: (?:shuru|chalu|start|on|शुरू|चालू|ऑन|स्टार्ट) <DO>)?", "jo (?:main|mai) (?:bolu|bolun|bolta hu) (?:wo|woh|vo) (?:likho|type <DO>)", "जो मैं बोलूँ? (?:वो|वह) (?:लिखो|टाइप <DO>)")
+_rule(Call("dictation", {"on": False}), "(?:stop|end|turn off) (?:the )?(?:dictation|dictating)", "(?:dictation|डिक्टेशन) (?:band|stop|off|बंद|स्टॉप|ऑफ़) <DO>")
+
+
+def _weather(m, ctx) -> Call:
+    return Call("weather", {"day": "tomorrow"} if m["tomorrow"] else {})
+
+
+_rule(_weather, "(?:(?:whats|what is|hows|how is|tell me|check|show me) )?(?:the )?weather(?: like)?(?: going to be(?: like)?)?(?: (?:today|now|right now|outside|(?P<tomorrow>tomorrow)))?",
+      "(?:will it|is it going to) rain(?: (?:today|(?P<tomorrow>tomorrow)))?",
+      "(?:(?:aaj|आज|(?P<tomorrow>kal|कल)) )?(?:ka |का )?(?:mausam|मौसम)(?: (?:kaisa|कैसा))?(?: (?:hai|rahega|hoga|batao|है|रहेगा|होगा|बताओ))?")
+
+# --- whatever is in front ---
+
+for _keys, _phrases in {
+    "ctrl+c": ["copy(?: (?:that|this|it))?", "(?:copy|कॉपी) <DO>"], "ctrl+v": ["paste(?: (?:that|this|it|here))?", "(?:paste|पेस्ट) <DO>"], "ctrl+x": ["cut (?:that|this|it)"],
+    "ctrl+a": ["select (?:all|everything)", "(?:sab|सब|सब कुछ) (?:select|सेलेक्ट) <DO>"], "ctrl+s": ["save(?: (?:it|this|that|<THE>(?:file|document)))?", "(?:(?:file|फ़ाइल|फाइल) )?(?:save|सेव) <DO>"],
+    "ctrl+t": ["(?:open )?(?:a )?new tab", "(?:new tab|naya tab|नया टैब|न्यू टैब) <KHOL>"], "ctrl+w": ["close (?:the |this |current )?tab", "(?:tab|टैब) <BAND>"],
+    "ctrl+shift+t": ["reopen (?:the )?(?:last |closed )?tab"], "ctrl+tab": ["next tab", "अगला टैब"], "ctrl+shift+tab": ["previous tab", "पिछला टैब"],
+    "f5": ["(?:refresh|reload)(?: (?:it|<THE>(?:page|tab)))?", "(?:page |पेज )?(?:refresh|reload|रिफ़्रेश|रिफ्रेश) <DO>"], "alt+left": ["go back(?: a page)?", "(?:peeche|पीछे) (?:jao|जाओ)"],
+    "alt+right": ["go forward(?: a page)?"], "ctrl+plus": ["zoom in", "ज़ूम इन(?: <DO>)?"], "ctrl+minus": ["zoom out", "ज़ूम आउट(?: <DO>)?"], "f11": ["(?:go )?full ?screen", "exit full ?screen"],
+    "ctrl+home": ["(?:scroll|go) to the top"], "ctrl+end": ["(?:scroll|go) to the (?:bottom|end)"],
+}.items():
+    _rule(Call("press_keys", {"keys": _keys}), *_phrases)
+_rule(Call("mouse", {"action": "scroll_down"}), "(?:scroll|page) down", "(?:(?:neeche|niche|नीचे) )(?:scroll |स्क्रॉल )?(?:<DO>|jao|जाओ)")
+_rule(Call("mouse", {"action": "scroll_up"}), "(?:scroll|page) up", "(?:(?:upar|oopar|ऊपर) )(?:scroll |स्क्रॉल )?(?:<DO>|jao|जाओ)")
+_rule(Call("mouse", {"action": "click"}), "click(?: (?:here|it|this|that))?", "(?:yahan |यहाँ |यहां )?(?:click|क्लिक) <DO>")
+_rule(Call("mouse", {"action": "double_click"}), "double click(?: (?:here|it|this|that))?", "(?:double click|डबल क्लिक) <DO>")
+_rule(Call("mouse", {"action": "right_click"}), "right click(?: (?:here|it|this|that))?", "(?:right click|राइट क्लिक) <DO>")
+
+
+def _press(m, ctx) -> Call | None:
+    from tools.hands import parse_keys
+
+    keys = re.sub(r"\s+", "+", re.sub(r"\b(?:plus|and|the|key|button)\b", " ", m["keys"]).strip())
+    keys = {nfc("एंटर"): "enter", nfc("एस्केप"): "escape", nfc("टैब"): "tab", nfc("स्पेस"): "space"}.get(keys, keys)
+    try:
+        parse_keys(keys)
+    except Problem:
+        return None
+    return Call("press_keys", {"keys": keys})
+
+
+_rule(_press, "(?:press|hit) (?P<keys>.+)", "(?P<keys>.+?) (?:dabao|daba do|press <DO>|दबाओ|दबा दो|मारो|प्रेस <DO>)")
+
+# --- Jarvis's own app ---
+
+_APP = "(?:app|application|dashboard|window|panel|screen|interface|control panel|ऐप|एप|डैशबोर्ड|विंडो)"
+_rule(Call("jarvis_app", {"show": True}), f"(?:open|show|launch|start|bring up|pull up)(?: me)? (?:your|the jarvis|jarvis|jarviss|jarvis s) {_APP}",
+      "(?:open|show|launch|bring up|pull up)(?: me)? (?:the |your )?(?:jarvis )?dashboard", "show (?:me )?yourself",
+      f"(?:apna|अपना|jarvis|जार्विस)(?: ka| का)? {_APP} (?:<KHOL>|dikhao|dikha do|दिखाओ|दिखा दो)")
+_rule(Call("jarvis_app", {"show": False}), f"(?:close|hide|minimi[sz]e) (?:your|the jarvis|jarvis|jarviss|jarvis s) {_APP}",
+      "(?:close|hide) (?:the |your )?(?:jarvis )?dashboard", f"(?:apna|अपना|jarvis|जार्विस)(?: ka| का)? {_APP} (?:<BAND>|chhupao|छुपाओ)")
+
+# --- apps and windows ---
+
+_rule(Call("window", {"action": "show_desktop"}), "(?:(?:show|go to)(?: me)? )<THE>desktop", "minimi[sz]e (?:everything|all|all windows|all the windows)", "(?:desktop|डेस्कटॉप) (?:dikhao|dikha do|दिखाओ|दिखा दो)")
+
+
+def _window(action: str) -> Callable:
+    def make(m, ctx) -> Call | None:
+        if not (name := m["name"]) or _THIS.fullmatch(name):
+            return Call("window", {"action": action})
+        app = ctx.apps.known(name)
+        return Call("window", {"action": action, "name": app.name}) if app else None
+    return make
+
+
+_THIS = _compile("<THIS>")
+_rule(_window("minimise"), "minimi[sz]e(?: (?P<name>.+))?", "(?:(?P<name>.+?)(?: ko| को)? )?(?:minimi[sz]e|मिनिमाइज़|मिनिमाइज) <DO>")
+_rule(_window("maximise"), "maximi[sz]e(?: (?P<name>.+))?", "(?:(?P<name>.+?)(?: ko| को)? )?(?:maximi[sz]e|मैक्सिमाइज़|मैक्सिमाइज) <DO>")
+_rule(lambda m, ctx: Call("window", {"action": f"{m['side']}_half"}), "(?:snap|move|put)(?: <THIS>)?(?: (?:to|on))?(?: the)? (?P<side>left|right)(?: side| half)?")
+
+
+def _close(m, ctx) -> Call | None:
+    return _window("close")(m, ctx)
+
+
+def _open(m, ctx) -> Call | None:
+    name = m["name"]
+    try:
+        target = apps.known(ctx, name, sure=True)
+    except Problem:
+        return None
+    return Call("open_anything", {"name": name}) if target else None
+
+
+# --- the camera. Before "close ...", because "close the camera" may mean this one -------------------------
+
+def _look(m, ctx) -> Call:
+    return Call("look", {"question": m.string})
+
+
+def _feature(name: str, on: bool | None = None) -> Callable:
+    """Switch a camera feature. on=None: the phrase says which way, in its group "on"."""
+    return lambda m, ctx: Call("camera_feature", {"feature": name, "on": bool(m["on"]) if on is None else on})
+
+
+def _camera_off(m, ctx) -> Call | None:
+    """If Jarvis isn't using the camera, the Windows camera app may be meant."""
+    in_use = ctx.eyes and (ctx.eyes.status["on"] or any(ctx.eyes.status[f] for f in ("greet", "lock", "pause", "hands")))
+    return Call("camera_feature", {"feature": "all", "on": False}) if in_use else None
+
+
+_SEE = "(?:(?:can you )?(?:see|tell me|guess|look) |do you know |(?:dekho|batao|bata|देखो|बताओ|बता|देखकर बताओ) )?"
+_rule(_look, f"{_SEE}what (?:am i|im|i am) (?:holding|wearing|showing you)(?: (?:here|up|now|right now|today|in my hands?))?", f"{_SEE}(?:whats|what is)(?: this)?(?: that)? in my (?:right |left )?hands?",
+      f"{_SEE}what (?:do i have|have i got) (?:here )?in my (?:right |left )?hands?", "(?:tell me )?what (?:can|do) you see(?: (?:here|now|right now|through the camera))?", "what are you seeing",
+      "(?:take a |have a )?look at (?:this|me|that|what im holding|what i am holding|my (?:face|shirt|outfit|hair|dress))", "(?:take|have) a look",
+      "how do i look(?: (?:today|now|right now|in this(?: \\w+)?))?", "do i look (?:good|ok|okay|nice|fine|alright|all right|presentable)(?: (?:today|now|in this(?: \\w+)?))?",
+      "does this (?:suit me|look (?:good|ok|okay|nice) on me)", "how does this look on me", "what colou?r (?:am i wearing|is my (?:shirt|t ?shirt|top|dress|jacket|sweater|hoodie))",
+      f"{_SEE}(?:(?:yeh?|यह|ये) )?(?:mere|मेरे) (?:haa?th|हाथ) (?:mein|me|main|में|मे) (?:(?:yeh?|यह|ये) )?(?:kya|क्या) (?:hai|है)",
+      f"{_SEE}(?:maine|mene|मैंने|मैने)(?: (?:haa?th|हाथ) (?:mein|me|में))? (?:kya|क्या) (?:pakda|pakra|pehna|pahna|पकड़ा|पकड़|पकड़े|पहना|पहन)(?: (?:hua|rakha|हुआ|रखा))? (?:hai|है)",
+      "(?:(?:tumhe|tumhein|aapko|apko|tujhe|camera mein|तुम्हें|तुम्हे|आपको|तुझे|कैमरे में|कैमरा में) )?(?:kya kya|kya|क्या क्या|क्या) (?:dikh|dikhai de|दिख|दिखाई दे) (?:raha|रहा) (?:hai|है)",
+      "(?:main|mai|मैं|में) (?:kaisa|kaisi|कैसा|कैसी) (?:lag|dikh|लग|दिख) (?:raha|rahi|रहा|रही) (?:hoo?n|hu|हूँ|हूं|हु|हू)",
+      "(?:yeh?|ise|isko|mujhe|idhar|यह|ये|इसे|इसको|मुझे|इधर) (?:dekho|देखो|देखिए|देख)")
+_rule(Call("who_is_there"), "(?:can|do) you (?:even |still )?see me(?: (?:now|right now))?", "(?:tell me )?who am i", "do you (?:know|recogni[sz]e|remember) (?:who i am|me|my face)", "can you recogni[sz]e me",
+      "(?:whos|who is) (?:there|here|in front of (?:you|me|the (?:camera|laptop|computer)))", "is (?:there )?(?:anyone|anybody|someone|somebody) (?:there|here)",
+      "(?:(?:kya|क्या) )?(?:(?:tum|aap|तुम|आप) )?(?:mujhe|मुझे) (?:pehchante|pehchanti|pahchante|पहचानते|पहचानती) (?:ho|hain|हो|हैं)", "(?:mujhe|मुझे) (?:pehchana|pehchano|पहचाना|पहचानो)",
+      "(?:bata(?:o)? |बताओ )?(?:main|mai|मैं) (?:kaun|कौन) (?:hoo?n|hu|हूँ|हूं|हु|हू)", "(?:(?:kya|क्या) )?(?:(?:tum|aap|तुम|आप) )?(?:mujhe|मुझे) (?:dekh|देख) (?:sakte|sakti|pa rahe|pa rahi|सकते|सकती|पा रहे|पा रही) (?:ho|hain|हो|हैं)",
+      "(?:(?:kya|क्या) )?(?:main|mai|मैं) (?:dikh|दिख) (?:raha|rahi|रहा|रही) (?:hoo?n|hu|हूँ|हूं|हु|हू)", "(?:wahan |samne |saamne |वहाँ |वहां |सामने )?(?:kaun|कौन) (?:hai|है)(?: (?:wahan|samne|saamne|वहाँ|वहां|सामने))?")
+_PHOTO = "(?:photo|photograph|picture|pic|selfie|snap|फ़ोटो|फोटो|तस्वीर|सेल्फ़ी|सेल्फी)"
+_rule(Call("take_photo"), f"(?:take|click|snap|capture|get) (?:a |an |my |one |another )?{_PHOTO}(?: (?:of|with) (?:me|us|this|it|the (?:camera|webcam)))?",
+      f"(?:(?:ek|meri|hamari|ek aur|एक|मेरी|हमारी|एक और) )?{_PHOTO} (?:lo|le lo|lelo|khicho|kheencho|khinch(?: do| lo)?|click <DO>|लो|ले लो|लेना|खींचो|खीचो|खींच (?:दो|लो)|क्लिक <DO>)")
+
+_HAND = ("(?:(?:hands?|gestures?|fingers?) (?:control|controls|mouse|mode|gestures?|tracking)|gestures?|हैंड (?:कंट्रोल|कन्ट्रोल|माउस|जेस्चर|जेस्चर्स)|"
+         "जेस्चर(?: (?:कंट्रोल|कन्ट्रोल|मोड))?|हाथ (?:से|का|वाला) (?:कंट्रोल|कन्ट्रोल|माउस))")
+_rule(_feature("hands"), f"(?:turn|switch) (?:<ON>|off) <THE>{_HAND}", f"(?:turn|switch) <THE>{_HAND} (?:<ON>|off)", f"{_HAND}(?: ko| को)? (?:<ON>|<OFF>)(?: <DO>)?")
+_rule(_feature("hands", True), f"(?:start|enable|activate|begin|use) <THE>{_HAND}", f"{_HAND}(?: ko| को)? (?:start|shuru|स्टार्ट|शुरू) <DO>",
+      "(?:let me |i want to )?(?:control|move|use) the (?:mouse|cursor|pointer) with my (?:hands?|fingers?)", "(?:let me )?use my (?:hand|finger) as (?:a|the) mouse")
+_rule(_feature("hands", False), f"(?:stop|disable|deactivate|end|quit|exit|close) <THE>{_HAND}", f"{_HAND}(?: ko| को)? (?:stop|roko|स्टॉप|रोको|हटाओ) ?(?:<DO>)?")
+_rule(lambda m, ctx: Call("camera_feature", {"feature": "hands", "on": not (ctx.eyes and ctx.eyes.is_on("hands"))}), _HAND)
+
+_WHEN = "(?:when|whenever|if|once|as soon as|every time)"
+_GONE = f"{_WHEN} (?:i|im|i am) ?(?:leave|go away|go|walk away|walk off|get up|step away|am gone|am away|am not here|am not there|gone|away|not here|not there|not around)(?: (?:the (?:desk|room|laptop|chair)|my desk))?"
+_BACK = f"{_WHEN} (?:i|im|i am) ?(?:sit down|come back|come|return|arrive|get back|am back|back|here|am here)(?: (?:at (?:the|my) (?:desk|laptop)|home|again))?"
+_LOOKING = f"{_WHEN} (?:i|im|i am) ?(?:look away|look somewhere else|turn away|turn around|dont look|stop looking|am not looking|not looking|not watching|stop watching)(?: at (?:it|the screen))?"
+_JAB = "(?:(?:jab|agar|जब|अगर) )?"
+_JAUN = f"(?:{_JAB}(?:main|mai|मैं) (?:(?:chala|chali|uth kar|uthkar|चला|चली|उठकर|उठ कर) )?(?:jaun|jau|jaaun|jaoon|जाऊँ|जाऊं|जाऊ)(?: (?:to|toh|तो))?|(?:mere|मेरे) (?:jaane|jane|जाने) (?:par|pe|पर|पे|के बाद|ke baad))"
+_AAUN = f"(?:{_JAB}(?:main|mai|मैं) (?:(?:wapas|vapas|वापस|वापिस) )?(?:aaun|aau|aaoon|baithu|baithun|आऊँ|आऊं|आऊ|बैठूँ|बैठूं)(?: (?:to|toh|तो))?|(?:mere|मेरे) (?:(?:wapas|वापस) )?(?:aane|ane|आने) (?:par|pe|पर|पे))"
+_NA_DEKHUN = f"(?:{_JAB}(?:main|mai|मैं) (?:na|nahi|nahin|idhar udhar|न|ना|नहीं|इधर उधर|कहीं और) (?:dekhun|dekhu|dekh raha|dekh rahi|देखूँ|देखूं|देख रहा|देख रही)(?: (?:hoo?n|hu|हूँ|हूं))?(?: (?:to|toh|तो))?|(?:meri |मेरी )?(?:nazar|नज़र|नजर) (?:hatne|हटने) (?:par|pe|पर|पे))"
+_SCREEN = "(?:<PC>|screen|स्क्रीन)"
+_rule(_feature("lock", True), f"(?:auto ?)?lock (?:(?:it|up|<THE>{_SCREEN}) )?{_GONE}", f"{_GONE} (?:please )?lock (?:it|<THE>{_SCREEN})", f"{_JAUN} (?:(?:{_SCREEN}|ise|isko|इसे|इसको)(?: ko| को)? )?(?:lock|लॉक) <DO>")
+_rule(_feature("lock", False), f"(?:dont|do not|stop|never) (?:auto ?)?lock(?:ing)? (?:(?:it|<THE>{_SCREEN}) )?{_GONE}", f"{_JAUN} (?:{_SCREEN}(?: ko| को)? )?(?:lock|लॉक) (?:mat|na|मत|ना) (?:karna|karo|करना|करो)")
+_rule(_feature("greet", True), f"(?:greet|welcome) me {_BACK}", f"say (?:hello|hi|welcome)(?: to me)? {_BACK}", f"{_AAUN} (?:(?:mujhe|मुझे) )?(?:hello|hi|namaste|हेलो|हैलो|हाय|नमस्ते) (?:bolna|kehna|karna|bolo|बोलना|कहना|करना|बोलो)")
+_rule(_feature("greet", False), f"(?:dont|do not|stop|never) (?:greet(?:ing)?|welcom(?:e|ing)) me(?: {_BACK})?", f"(?:dont|do not|stop) say(?:ing)? (?:hello|hi)(?: to me)? {_BACK}")
+_rule(_feature("pause", True), f"(?:pause|stop) (?:(?:it|<THE><SONG>|whats playing) )?{_LOOKING}", f"{_LOOKING} pause (?:it|<THE><SONG>)", f"{_NA_DEKHUN} (?:<SONG>(?: ko| को)? )?(?:rok dena|rok do|pause <DO>|रोक देना|रोक दो|पॉज़ <DO>|पॉज <DO>)")
+_rule(_feature("pause", False), f"(?:dont|do not|stop|never) paus(?:e|ing) (?:(?:it|<THE><SONG>) )?{_LOOKING}")
+
+_rule(lambda m, ctx: Call("learn_face", {"again": True} if m["again"] else {}), "(?:learn|remember|memori[sz]e|save|scan|register|enrol|enroll|study) (?:my face|what i look like)(?P<again> again)?",
+      "(?:mera|मेरा) (?:chehra|चेहरा) (?P<again>phir se |dobara |फिर से |दोबारा )?(?:yaad|scan|save|याद|स्कैन|सेव) (?:<DO>|kar lo|karlo|rakho|rakhna|कर लो|रखो|रखना)", "(?:mera|मेरा) (?:chehra|चेहरा) (?P<again>)(?:pehchan lo|पहचान लो)")
+_rule(Call("learn_face", {"forget": True}), "(?:forget|delete|remove|erase) (?:my face|what i look like)", "(?:mera|मेरा) (?:chehra|चेहरा) (?:bhool|bhul|delete|भूल|डिलीट) (?:jao|jaana|<DO>|जाओ|जाना)")
+_CAM = "<THE>(?:camera|webcam|कैमरा|कैमरे|वेबकैम)(?: ko| को)?"
+_ALL_CAM = "(?:(?:all|all of|everything) )?<THE>(?:camera|webcam) (?:features?|functions?|stuff|things)"
+_rule(_feature("all", False), f"(?:turn|switch|shut) off {_ALL_CAM}", f"(?:turn|switch) {_ALL_CAM} off", f"(?:stop|disable|deactivate|close) {_ALL_CAM}",
+      "(?:camera|webcam|कैमरा|कैमरे) (?:ke|ka|ki|के|का|की) (?:(?:saare|sare|saari|sari|sab|sabhi|सारे|सारी|सब|सभी) )?(?:features?|functions?|kuch|cheezein|cheezen|फ़ीचर्स?|फीचर्स?|कुछ|चीज़ें|चीजें)"
+      "(?: ko| को)? <OFF>(?: <DO>)?")
+_rule(_camera_off, f"(?:turn|switch) off {_CAM}", f"(?:turn|switch) {_CAM} off", f"(?:stop|close|disable) (?:using )?{_CAM}", f"{_CAM} (?:<OFF>|stop|स्टॉप)(?: <DO>)?", "stop (?:looking(?: at me)?|watching(?: me)?)")
+_rule(_feature("all", True), f"(?:turn|switch) on {_CAM}", f"(?:turn|switch) {_CAM} on", f"(?:start|enable) {_CAM}", f"{_CAM} (?:on|chalu|चालू|ऑन)(?: <DO>)?")
+
+_rule(_close, "(?:close|quit|exit|क्लोज़|क्लोज) (?P<name>.+)", "(?P<name>.+?)(?: ko| को)? <BAND>")
+
+_NEWS = "(?:news|headlines|khabar(?:en|ein)?|samachar|ख़बरें|खबरें|ख़बर|खबर|समाचार|न्यूज़|न्यूज)"
+_NEW = "(?:latest |top |main |big |today s |todays |current )"
+_rule(lambda m, ctx: Call("look_up", {"question": f"What are the most important news stories in {ctx.cfg.get('web.country', 'India')} today?"}),
+      f"(?:what ?s |what is |what are |tell me |give me |read me |show me |read |any )?(?:in )?(?:the )?{_NEW}*{_NEWS}(?: stories)?(?: today| for today| right now| of the day| please)?",
+      f"(?:(?:aaj|abhi|आज|अभी) (?:ki|ke|ka|की|के|का) )?(?:(?:taza|taaza|mukhya|badi|ताज़ा|ताजा|मुख्य|बड़ी) )?{_NEWS}(?: (?:kya hai|kya hain|batao|bata do|sunao|suna do|क्या है|क्या हैं|बताओ|बता दो|सुनाओ|सुना दो))?",
+      "what ?s (?:happening|going on) in (?:the world|the news)(?: today)?")
+
+# --- free text: these look at your words as they were written, with capitals and punctuation ---
+
+_AS_WRITTEN: list[tuple[re.Pattern, Callable]] = []
+# These are about your own files, so they aren't web searches.
+_OWN_FILES = re.compile(r"\b(?:files?|folders?|documents?|pdfs?|laptop|computer|downloads?|notes?|desktop|my)\b|फ़ाइल|फाइल|फ़ोल्डर|फोल्डर|नोट|लैपटॉप|मेरी|मेरे|मेरा", re.I)
+
+
+_AND_TELL = re.compile(r"\b(?:and|then|aur|phir)\b.*\b(?:tell|let|give|read|explain|summar\w+|say|bata\w*|suna\w*)\b|बता|सुना", re.I)
+
+
+def _look_up(m, ctx) -> Call | None:
+    """"Look up the score": you want to be told, unlike with "search for", which shows you the results."""
+    query = m["q"].strip()
+    on = re.search(r" (?:on|in) ([\w .]{2,20})$", query)
+    if on and best(on[1], ((n, n) for n in ctx.cfg.get("web.search_links", {}) or {}), SURE):
+        return None   # "look up earbuds on Amazon"
+    return None if _OWN_FILES.search(query) or not 3 < len(query) <= 200 else Call("look_up", {"question": query})
+
+
+def _search(m, ctx) -> Call | None:
+    if _AND_TELL.search(m["q"]):
+        return None   # "search for the score and tell me"
+    if re.search(r"spotify|स्पॉ?टि", m[0], re.I) and not re.match(r"search|google", m[0], re.I):
+        return None   # that's for playing, not for a page of results
+    query, site = m["q"].strip(), (m.groupdict().get("site") or "").strip()
+    links = ctx.cfg.get("web.search_links", {}) or {}
+    known = best(site, ((n, n) for n in links), SURE) if site else None
+    if site and not known:
+        query = m[0][m.start("q") - m.start():].strip()   # "search for life on Mars": Mars isn't a website
+        if m.start("site") < m.start("q"):
+            return None
+    return None if _OWN_FILES.search(query) or len(query) > 100 else Call("search_web", {"query": query} | ({"site": known} if known else {}))
+
+
+_NOT_A_NAME = re.compile(r"(?:this|that|it|the|a|an|one|another|other|different|previous|last|first|same|any|some|something|new|more|random|my|him|her|them|one more|something else)(?: one)?", re.I)
+_NOT_MUSIC = re.compile(r"\b(?:youtube|videos?|movies?|film|episodes?|netflix|prime|hotstar|files?|recordings?|podcasts?|games?|news|voice ?notes?)\b", re.I)
+
+
+def _play(m, ctx) -> Call | None:
+    """A song by its name. Names in Devanagari go to the AI, which knows how Spotify spells them."""
+    g = m.groupdict()
+    what, by = (g.get("q") or "").strip(" ,\"'“”"), (g.get("by") or "").strip(" ,\"'“”")
+    if not m[0].isascii() or _NOT_MUSIC.search(m[0]) or len(what) > 80:
+        return None
+    what = re.sub(r"^(?:me |us )?(?:some |a few |the )?(?=\S)", "", what, flags=re.I)
+    kind = next((k for k in ("album", "playlist") if k in f"{g.get('kind') or ''} {g.get('after') or ''}".lower()), "song")
+    if re.fullmatch(r"songs?|music|tracks?|something", what, re.I) and by:
+        return Call("play_music", {"what": by, "kind": "artist"})
+    if not what or _NOT_A_NAME.fullmatch(what) or re.fullmatch(r"songs?|music", what, re.I):
+        return None
+    if (g.get("after") or "").lower() in ("songs", "gaane", "gane"):   # "Punjabi songs", "Arijit Singh songs"
+        what, kind = f"{what} songs", "playlist"
+    return Call("play_music", {"what": what} | ({"by": by} if by else {}) | ({"kind": kind} if kind != "song" else {}))
+
+
+def _note(m, ctx) -> Call:
+    return Call("take_note", {"text": m["text"].strip()[:1].upper() + m["text"].strip()[1:]})
+
+
+for _make, _patterns in ((_open, (
+        r"(?:open|launch|start|run|fire up|bring up|ओपन)(?: up)? (?P<name>.+)", r"(?:go to|switch to|take me to|visit|show me) (?P<name>.+)",
+        r"(?P<name>.+?)(?: ko| को)? <KHOL>")), (_play, (
+        r"(?:do you )?(?:play|put on|start playing|listen to) (?:me )?(?:some |any |a few |the )?(?P<q>songs|music) (?:by|from|of) (?P<by>.+?)(?: (?:on|in|from|using) (?:my )?spotify)?",
+        r"(?:do you )?(?:play|put on|start playing|listen to) (?:(?:the |my |an? )?(?P<kind>song|track|album|playlist) )?(?P<q>.+?)(?: (?P<after>songs?|album|playlist))?(?: by (?P<by>.+?))?"
+        r" (?:on|in|from|using) (?:my )?spotify",
+        r"(?:on|in) spotify,? play (?:(?:the |my )?(?P<kind>song|track|album|playlist) )?(?P<q>.+?)(?: by (?P<by>.+))?",
+        r"play (?:the |my |an? )?(?P<kind>song|track|album|playlist) (?P<q>.+?)(?: by (?P<by>.+))?", r"play (?P<q>.+?) (?:song |track )?by (?P<by>.+)", r"play (?P<q>.+?) (?P<after>songs?|album|playlist)",
+        r"spotify (?:par|pe) (?P<q>.+?)(?: (?:ka|ke|ki))?(?: (?P<after>gaana|gana|gaane|gane|songs?|album|playlist))? (?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play karo|play kar do)",
+        r"(?P<q>.+?)(?: (?:ka|ke|ki))? (?P<after>gaana|gana|gaane|gane|songs?)(?: spotify (?:par|pe))? (?:chalao|chala do|bajao|baja do|lagao|laga do|sunao|suna do|play karo|play kar do)")), (_look_up, (
+        r"look up (?P<q>.+)", r"(?:search|look|check) (?:on |in )?(?:the )?(?:internet|web|net|online)(?: for| about)? (?P<q>.+)",
+        r"(?:search|look|check) (?:for )?(?P<q>.+?) (?:on the (?:internet|web|net)|online)",
+        r"(?:internet|net|इंटरनेट|नेट) (?:par|pe|se|पर|पे|से) (?P<q>.+?) (?:search karo|search kar do|dhundo|dhoondo|khojo|dekho|pata karo|सर्च करो|सर्च कर दो|खोजो|ढूँढो|ढूंढो|देखो|पता करो)")), (_search, (
+        r"search (?P<site>[\w .]{2,20}) for (?P<q>.+)", r"(?:search(?: for)?|google) (?P<q>.+?)(?: (?:on|in) (?P<site>[\w .]{2,20}))?",
+        r"(?:play|watch) (?P<q>.+?) on (?P<site>youtube|spotify)",
+        r"(?P<site>\S+) (?:par|pe|पर|पे) (?P<q>.+?) (?:search karo|search kar do|dhundo|dhoondo|khojo|chalao|lagao|dikhao|सर्च करो|सर्च कर दो|खोजो|ढूँढो|ढूंढो|चलाओ|लगाओ|दिखाओ)",
+        r"(?P<q>.+?) (?:google karo|google kar do|गूगल करो|गूगल कर दो)")), (_note, (
+        r"(?:take|make|write|add)(?: me)? a note(?: that| to| saying| of)?[:,]? (?P<text>.+)", r"note(?: down)?(?: that)?[:,]? (?P<text>.+)",
+        r"(?:note kar ?lo|note karo|नोट करो|नोट कर लो|नोट कर दो)(?: कि| ki)?[:,]? (?P<text>.+)"))):
+    _AS_WRITTEN += [(_compile(p), _make) for p in _patterns]
+
+# --- putting it together ---
+
+_BEFORE = re.compile(nfc(r"^(?:(?:hey|hi|ok|okay|alright|please|jarvis|now|just|so|yeah|yes|um|uh|and|then|also|zara|bhai|yaar|accha|ab|can you|could you|would you|will you|can we|"
+                         r"i want you to|i need you to|go ahead and|lets|let s|let's|ज़रा|जरा|प्लीज़|प्लीज|अच्छा|अब|भाई|यार|चलो|जार्विस|ओके|हाँ)[\s,.]+)+"), re.I)
+_AFTER = re.compile(nfc(r"(?:[\s,]+(?:please|for me|now|right now|jarvis|thanks|thank you|a bit|a little|a little bit|a bit more|more|some more|plz|yaar|bhai|na|zara|will you|"
+                        r"can you|would you|प्लीज़|प्लीज|यार|भाई|ना|ज़रा|जार्विस|अभी))+$"), re.I)
+
+
+# --- your mail: looked at right away, and then the AI tells you about it -----------------------------------------------
+
+_M = "(?:(?:e ?|g ?)?mails?|inbox|messages? in my inbox|ई ?मेल्?स?|जी ?मेल|मेल्?स?|इनबॉक्स)"
+_FRESH = "(?:(?:(?P<new>new|unread|naya|naye|nayi|nai|नया|नए|नये|नयी|नई)|recent|latest|newest|last few) )?"
+_LATELY = "(?: (?P<today>today|aaj|आज)| (?:now|right now|so far|or not|for me|yet|lately|recently|just now))*"
+_ASKED = [(_compile(p), args) for p, args in (
+    (f"(?:(?:tell me|read|read me|whats|what is|what was|check) )(?:(?:my|the) )?(?:last|latest|newest|most recent) (?:e ?|g ?)?mail(?: (?:i got|i received|that came|for me))?", {"count": 1}),
+    (f"(?:(?:tell me|check|see|find out|look) )?(?:(?:if|whether) )?(?:(?:do|did|have) )?i (?:(?:just|have|ve|got|get|gotten|received|receive|had) )+(?:(?:any|some|a|the) )?{_FRESH}{_M}{_LATELY}", {}),
+    (f"(?:(?:tell me|check|see) )?(?:(?:if|whether) )?(?:(?:is|are) there |there (?:is|are) |got )?(?:any|some) {_FRESH}{_M}{_LATELY}", {}),
+    (f"(?:check|read|summari[sz]e|read out|go through|look at|tell me(?: about)?)(?: me)?(?: (?:my|the|all|all my))? {_FRESH}{_M}{_LATELY}", {}),
+    (f"(?:whats|what is|what are|anything)(?: (?:new|there))?(?: in)?(?: (?:my|the))? {_FRESH}{_M}{_LATELY}", {}),
+    (f"(?:(?:kya|क्या|dekho|check karo|batao|देखो|बताओ) )?(?:(?:mera|mere|meri|mujhe|aaj|मेरा|मेरे|मेरी|मुझे|आज) )*(?:(?:koi|कोई) )?{_FRESH}{_M} (?:aaya|aayi|aaye|aya|aai|आया|आई|आयी|आए|आये)(?: (?:hai|hain|kya|hai kya|है|हैं|क्या|है क्या))*", {}),
+    (f"(?:(?:mera|mere|meri|मेरा|मेरे|मेरी) )?{_FRESH}{_M} (?:check <DO>|padho|padh do|sunao|suna do|dekho|batao|चेक <DO>|पढ़ो|पढ़ दो|सुनाओ|सुना दो|देखो|बताओ)", {}))]
+
+
+def first_look(text: str, ctx) -> list[Call]:
+    """Plain questions about your mail: what has to be looked at before the AI answers. So a weaker AI can't miss that it's able to."""
+    flat = normalise(text)
+    for said in dict.fromkeys((flat, _trim(flat), _BEFORE.sub("", flat))):
+        for pattern, args in _ASKED:
+            if m := pattern.fullmatch(said):
+                g = m.groupdict()
+                fresh = {"search": "is:unread newer_than:2d", "count": 6} if g.get("new") else {"search": "newer_than:1d", "count": 6} if g.get("today") else {}
+                return [Call("check_mail", fresh | args)]
+    return []
+
+
+def match(text: str, ctx) -> list[Call]:
+    """The tool calls for a simple command, or [] if it needs the AI."""
+    written = nfc(" ".join(text.split())).strip(" .,!?।")
+    flat = normalise(re.sub(r"(?<=\d)[.](?=\d)", "ː", written)).replace("ː", ".")   # keep the point in "1.5 hours"
+    for said in dict.fromkeys((flat, _trim(flat))):
+        for pattern, make in _RULES:
+            if (m := pattern.fullmatch(said)) and (call := make(m, ctx)):
+                return [call]
+    for said in dict.fromkeys((_BEFORE.sub("", written), _trim(written))):
+        for pattern, make in _AS_WRITTEN:
+            if (m := pattern.fullmatch(said)) and (call := make(m, ctx)):
+                return [call]
+    return []
+
+
+def _trim(text: str) -> str:
+    """Without "please", "can you" and the like."""
+    return _AFTER.sub("", _BEFORE.sub("", text)).strip()

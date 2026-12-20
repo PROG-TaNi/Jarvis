@@ -1,0 +1,23 @@
+# Programs and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+pip-install.log
+
+# Never in the repository: your keys, and everything that is about you
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+data/
+logs/
+*.log
+
+# Downloaded by scripts/download_models.py
+models/
+
+.claude/
+.vscode/
+.idea/

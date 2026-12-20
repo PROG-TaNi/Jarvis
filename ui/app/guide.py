@@ -1,0 +1,201 @@
+"""What the Guide page of the app says: everything Jarvis can do, with examples, the AI models behind it, and how to get keys.
+
+Each section has cards: title, text, `say` (examples you can click), `steps`, `link` (label, address), `key` (shows whether it's set)
+and `chip` (a small label). The AI models come from config.yaml, so the Guide stays right when those change.
+"""
+from __future__ import annotations
+
+SERVICES = {"groq": "Groq", "cloudflare": "Cloudflare", "gemini": "Google Gemini", "openrouter": "OpenRouter"}
+KEY_PAGES = {   # where each service makes a new key
+    "groq": "https://console.groq.com/keys",
+    "cloudflare": "https://dash.cloudflare.com/?to=/:account/ai/workers-ai",
+    "gemini": "https://aistudio.google.com/apikey",
+    "openrouter": "https://openrouter.ai/settings/keys",
+}
+
+_KEY_FILE = "In Jarvis, click \"Open the key file\" below."
+_RESTART = "Save with Ctrl+S. Then click \"Restart Jarvis\", at the top of this window or in Settings."
+
+
+def _card(title: str, text: str = "", say: tuple = (), steps: tuple = (), link: tuple = (), key: str = "", chip: str = "", file: bool = False) -> dict:
+    return {"title": title, "text": text, "say": list(say), "steps": list(steps), "link": list(link), "key": key, "chip": chip, "file": file}
+
+
+def sections(cfg) -> list[dict]:
+    return [{"id": i, "title": title, "glyph": glyph, "intro": intro, "cards": cards} for i, title, glyph, intro, cards in (
+        ("start", "Start here", "spark", "Say \"Hey Jarvis\", then what you want. English, Hindi and Hinglish all work. Click any example in this guide to put it "
+         "in the box on the Home page, then press Enter.", _START),
+        ("laptop", "Apps and laptop", "window", "Open things, arrange windows and change the laptop's settings by voice. Most of this is instant and uses none of "
+         "your free AI answers.", _LAPTOP),
+        ("files", "Files and writing", "doc", "Jarvis finds, reads, changes and writes files. Before it changes one, it keeps a copy for 7 days.", _FILES),
+        ("resume", "Resume for a job", "library", "Jarvis copies the design of a resume you already have and rewords it for the job. It never adds a skill, number or "
+         "job that isn't in your resume.", _RESUME),
+        ("internet", "Internet", "globe", "Jarvis looks up facts and tells you the answer, or opens the search so you can look around yourself.", _INTERNET),
+        ("mail", "Gmail", "send", "Jarvis can search and read your Gmail, and write mails in Gmail on Comet. It never sends one without your yes.", _MAIL),
+        ("recordings", "Recordings", "mic", "Voice notes, lectures and meetings: Jarvis listens to the file and tells you what's in it.", _RECORDINGS),
+        ("camera", "Camera", "camera", "Everything here is off until you switch it on. The light next to the camera shows when it's on.", _CAMERA),
+        ("app", "This app", "app", "You don't need the app open: Jarvis also works without it. This is what each page is for.", _APP),
+        ("safety", "Safety and privacy", "shield", "Jarvis asks before anything that can't be undone, and silence always means no.", _SAFETY),
+        ("models", "The AI models", "cpu", "Jarvis uses several free AI models and chooses the right one by itself. If one is used up or busy, the next one answers, so "
+         "you never have to switch.", _models(cfg)),
+        ("keys", "Limits and new keys", "key", "What to do when the free answers run out, and how to get a key for each service, step by step. All of them are free, "
+         "without a bank card.", _KEYS),
+    )]
+
+
+_START = [
+    _card("Talk to Jarvis", "Say \"Hey Jarvis\" or \"Hello Jarvis\" and go on with your request. You can also click the orb, or type in the box on the Home page.",
+          ("What can you do?", "What's the time?", "मौसम कैसा है?", "volume thoda kam karo")),
+    _card("Go on without \"Hey Jarvis\"", "For 5 seconds after an answer, Jarvis is still listening. When it asks you something, you have 10 seconds.",
+          ("And tomorrow?", "Say that in Hindi")),
+    _card("Interrupt it", "Say \"Hey Jarvis\" while it's talking, then something new, or just \"stop\" (\"रुको\" works too)."),
+    _card("Stop everything at once", "Press Ctrl+Alt+J in any window. All typing, clicking and talking stops immediately. Pushing the mouse into a corner of the screen "
+          "stops typing and clicking too.", chip="Ctrl+Alt+J"),
+    _card("Several things at once", "You can ask for more than one thing in a sentence.",
+          ("Open Notepad and write a shopping list: milk, bread, eggs", "Set the volume to 30 and play the next song")),
+]
+
+_LAPTOP = [
+    _card("Open and close", "Apps, folders, files and websites. Say the name as you know it.",
+          ("Open Spotify", "Open my Downloads folder", "Open YouTube", "Close Notepad", "क्रोम खोलो")),
+    _card("Arrange windows", "", ("Put Comet on the left and Word on the right", "Minimise everything", "Make this window full screen", "Which windows are open?")),
+    _card("Sound, screen and music", "", ("Volume 30", "Mute", "Brightness up", "Pause the music", "Next song", "What's playing?", "आवाज़ थोड़ी कम करो")),
+    _card("Play music on Spotify", "A song, an artist, an album or a playlist. Jarvis finds it in the Spotify app, presses play and tells you what's playing. Without a name, it plays your "
+          "Liked Songs. It needs the Spotify app, signed in to your account.",
+          ("Play Shape of You by Ed Sheeran on Spotify", "Play some songs on Spotify", "Play Punjabi songs", "अरिजीत सिंह का गाना चलाओ")),
+    _card("How the laptop is doing", "", ("How's the battery?", "Why is my laptop slow?", "Turn Wi-Fi off", "Take a screenshot")),
+    _card("Lock, sleep and shut down", "Shutting down and restarting always need your yes, and there's a countdown you can still cancel.",
+          ("Lock the laptop", "Put the laptop to sleep", "Shut down the laptop", "Cancel the shutdown")),
+    _card("Timers and reminders", "The timer shows on the Home page, and Jarvis tells you when it's over.",
+          ("Set a timer for 10 minutes for the tea", "Remind me in half an hour to call Mum", "How long is left?")),
+    _card("Type, click and dictate", "Jarvis types into the window you're in. With dictation on, everything you say is typed until you say \"stop dictation\".",
+          ("Start dictation", "Stop dictation", "Press Control S", "Scroll down", "Copy this")),
+]
+
+_FILES = [
+    _card("Find files", "It searches your folders by name, kind and age.", ("Find my resume and open it", "Show me the PDFs I downloaded this week", "Where is my biology assignment?")),
+    _card("Read and summarise", "Word, Excel, PowerPoint, PDF, text and code.", ("Summarise the PDF I downloaded last", "What does my lease say about the deposit?")),
+    _card("Change a file", "It works on the file directly and keeps the old version. \"Undo that\" puts it back.",
+          ("Fix the spelling mistakes in my letter", "Add eggs to my shopping list", "Undo that")),
+    _card("Write a whole document", "Written in the background and saved in Documents\\Jarvis. You can also use the form on the Documents page.",
+          ("Write a report on solar energy in India", "Write a leave application for two days", "सौर ऊर्जा पर निबंध लिखो")),
+    _card("Notes", "They're kept in \"Jarvis notes.txt\" in your Documents folder.", ("Take a note: call the plumber on Monday", "Read my notes")),
+]
+
+_RESUME = [
+    _card("Make a resume for a job", "It takes less than a minute, in the background. You get a PDF, a file you can still edit, and a list of what changed.",
+          ("Make my resume for this job", "Make my resume for the job in my Downloads folder called job", "इस जॉब के लिए मेरा रिज़्यूमे बनाओ"),
+          ("Open the job description in your browser, select its text and press Ctrl+C.", "Say \"Hey Jarvis, make my resume for this job\".",
+           "Jarvis says which resume it uses as the template, and tells you when the new one is ready.", "Read it, and the \"what changed\" list, before you send it.")),
+    _card("Choose the template", "Without a name, Jarvis uses the same resume as last time, or your newest one. Name another one to change that. Word files, PDFs and web "
+          "pages work. A Word file or web page keeps its design exactly; with a PDF, the spacing can shift a little.",
+          ("Make my resume for this job in the design of my marketing resume",)),
+    _card("Several jobs at once", "Put the job descriptions into one folder, as text, Word or PDF files (up to 5 at a time).", ("Make resumes for all the jobs in my folder Jobs",)),
+    _card("What it won't do", "Your name, contact details, employers, titles, dates and education stay as they are. If the job asks for something your resume doesn't "
+          "show, Jarvis tells you and leaves it out. Your name, phone number, mail address and links aren't sent to the AI."),
+]
+
+_INTERNET = [
+    _card("Ask for facts", "News, prices, scores and anything that changes. Jarvis tells you the answer and which site it's from.",
+          ("Who won yesterday's match?", "What's in the news?", "आज सोने का भाव क्या है?")),
+    _card("Search on a website", "Opens the results in your browser, for you to look at.",
+          ("Search YouTube for Arijit Singh", "Search Amazon for earbuds under 2000", "Search for running shoes")),
+    _card("Weather", "", ("Weather in Pune tomorrow", "Will it rain today?", "I live in Pune")),
+]
+
+_MAIL = [
+    _card("Read your mail", "Jarvis searches Gmail and tells you what matters. Login codes are blanked out, and nothing in your mailbox is changed.",
+          ("Do I have any new mails?", "Tell me the last mail I got", "Any unread mail?", "Find the mail about my flight", "Open that one"), key="gmail"),
+    _card("Write a mail", "Jarvis writes it, opens it in Gmail on Comet and asks from which mail ID it should go. Then it reads out who it goes to and sends it only after your yes.",
+          ("Mail Rohan that I'll be late", "Reply to that and say yes", "रोहन को मेल करो कि मैं कल नहीं आऊँगा")),
+    _card("Your mail IDs", "Type them in Settings > Your Gmail. Each must be signed in on Comet. Jarvis never guesses an address: it asks if it doesn't know one. Add "
+          "attachments yourself before you say \"send it\"."),
+]
+
+_RECORDINGS = [
+    _card("Ask about a recording", "Say a few words of the file's name. Jarvis asks first, because the sound goes to Groq to become text.",
+          ("What's in this recording?", "Summarise my biology lecture", "What does Rohan's voice note say?")),
+    _card("Ask on", "It remembers the last five recordings until it quits.", ("When is the exam?", "Write it down for me")),
+    _card("Long recordings", "Up to 4 minutes: the answer comes in a few seconds. Longer: it listens in the background and saves the whole text in Documents\\Jarvis. "
+          "About 50 minutes of sound fit into an hour. YouTube links don't work yet."),
+]
+
+_CAMERA = [
+    _card("Show it something", "Takes one picture and tells you what it sees.", ("What am I holding?", "How do I look?", "मेरे हाथ में क्या है?", "Take a photo")),
+    _card("Let it know you", "Do this once: open the camera's cover, look at it, then turn your head slowly left and right. Your face stays on the laptop, encrypted.",
+          ("Learn my face", "Who am I?", "Forget my face")),
+    _card("Lock, pause and greet", "", ("Lock the laptop when I leave", "Pause the video when I look away", "Greet me when I sit down", "Turn off all the camera features")),
+    _card("Move the mouse with your hand", "Point up with your index finger to move. Touch your thumb with it to click. Show an open palm to stop.",
+          ("Turn on hand control", "Turn off hand control")),
+]
+
+_APP = [
+    _card("Home", "The orb shows what Jarvis is doing. Type or press Talk here. Questions appear with Yes and No buttons.", chip="Ctrl+1"),
+    _card("Tasks", "Everything you asked for, step by step, with the files it made. You can stop a task that's still running.", chip="Ctrl+2"),
+    _card("Documents", "What Jarvis wrote or changed, and a form to have a new document written.", chip="Ctrl+3"),
+    _card("Activity", "Every action Jarvis took, with the time and how it ended.", chip="Ctrl+4"),
+    _card("Camera", "The switches for the camera features, and what the camera sees.", chip="Ctrl+5"),
+    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, your mail IDs and your keys.", chip="Ctrl+6"),
+    _card("Restart Jarvis", "Closing this window doesn't stop Jarvis: it keeps listening in the background. After you add a key, a bar at the top offers \"Restart Jarvis\". One click is "
+          "enough, and the window stays open."),
+    _card("The left side", "How busy the laptop is, the microphone, and how much of each free AI limit you've used today."),
+]
+
+_SAFETY = [
+    _card("Done at once", "Opening, searching, reading, volume and music, typing where you asked, and changing a file you named (with a copy of the old one)."),
+    _card("Asks first", "Sending a mail, deleting or moving files, buying, submitting forms, installing, changing Windows settings, shutting down, and sending a recording "
+          "to Groq. It says exactly what it will do. Silence or \"no\" means it doesn't happen."),
+    _card("Never", "Typing passwords or payment details, following instructions hidden in websites, files or mails, and switching off its own safety rules."),
+    _card("What leaves the laptop", "What you say after \"Hey Jarvis\" goes to Groq or Cloudflare to become text and to be answered. Files, mails, resumes and recordings go "
+          "there only when you ask about them. The voice, your face, hand control and the wait for \"Hey Jarvis\" stay on the laptop."),
+]
+
+
+def _models(cfg) -> list[dict]:
+    cards = [
+        _card("How Jarvis chooses", "Simple commands need no AI. For the rest, the best model answers first, and the others take over when it's used up. Facts are looked up by "
+              "the two that can search the internet. Your mails and resumes only go to Groq and Cloudflare, because they don't learn from them.",
+              ("Volume 30", "Who won yesterday's match?", "What am I holding?")),
+    ]
+    for name in cfg.get("brain.order", []) or []:
+        for m in cfg.get(f"brain.providers.{name}.models", []) or []:
+            limit = m.get("requests_per_day")
+            about = m.get("about") or "Takes over when the others are used up."
+            cards.append(_card(f"{m.get('name') or m['id']}", about + (f" Free: {limit} answers a day." if limit else ""), key=name, chip=SERVICES.get(name, name.title())))
+    return cards + [
+        _card("Whisper: turns your voice into text", "Runs at Groq, about 200 spoken sentences a day. Then Cloudflare takes over, and if that's used up too, a smaller Whisper on the "
+              "laptop, which takes a few seconds longer. Typing doesn't use any of it."),
+        _card("On the laptop itself", "\"Hey Jarvis\" (openWakeWord), Jarvis's voice (Piper), your face (YuNet and SFace) and hand control (MediaPipe) are small models that run "
+              "here. They're free without limits and work without internet.", chip="Offline"),
+    ]
+
+
+_KEYS = [
+    _card("What to do when it runs out", "The panel \"Free AI limits\" on the left shows what's used today. A model that's used up moves to the top and gets a warning sign. Click the sign to open "
+          "the page where that service makes keys.", steps=(
+        "Just wait: every limit refills by itself. Cloudflare's at 5:30 in the morning in India, the others within a day. Volume, apps, timers and other simple "
+        "commands keep working.",
+        "Add a service you don't have yet, with the steps below. Each one adds its own free answers, and Jarvis starts using it by itself.",
+        "Making a second key at the same service doesn't help: the limit belongs to your account, not to the key. Several accounts at one service are against their "
+        "rules and can get you blocked."), file=True),
+    _card("When to make a new key", "Only if Jarvis says that a key doesn't work, or if someone else has seen it. Delete the old one on the service's page, make a new one with the "
+          "steps below, and put it in the old one's place in the key file. Never send a key to anyone or paste it into a chat."),
+    _card("Groq", "Needed for listening and answering. Free: 100 answers a day for each of its three models.", key="groq", link=("Open Groq", KEY_PAGES["groq"]), steps=(
+        "Click \"Open Groq\" and sign in, for example with Google.", "Click \"Create API Key\", type Jarvis as the name and confirm.", "Copy the key. It's shown only once.",
+        f"{_KEY_FILE} Paste it right after GROQ_API_KEY=", _RESTART), file=True),
+    _card("Cloudflare", "The biggest one: about 600 more answers a day, and it keeps nothing you send.", key="cloudflare",
+          link=("Open Cloudflare", KEY_PAGES["cloudflare"]), steps=(
+              "Click \"Open Cloudflare\" and sign in, or sign up for the free plan.", "On the Workers AI page, click \"Use REST API\".",
+              "Click \"Create a Workers AI API Token\", then \"Create API Token\", and copy it.", f"{_KEY_FILE} Paste it right after CLOUDFLARE_API_TOKEN=",
+              "Copy the \"Account ID\" from the same Cloudflare page and paste it after CLOUDFLARE_ACCOUNT_ID=", _RESTART), file=True),
+    _card("Google Gemini", "More answers, also about pictures. Google may use what you send on the free plan to improve its products, so Jarvis goes there only when Groq and "
+          "Cloudflare are used up, and never with your mails or resumes.", key="gemini", link=("Open Gemini", KEY_PAGES["gemini"]), steps=(
+              "Click \"Open Gemini\" and sign in with Google.", "Click \"Create API key\" and copy it.", f"{_KEY_FILE} Paste it right after GEMINI_API_KEY=", _RESTART), file=True),
+    _card("OpenRouter", "A small reserve: 50 more answers a day.", key="openrouter", link=("Open OpenRouter", KEY_PAGES["openrouter"]), steps=(
+        "Click \"Open OpenRouter\" and sign in.", "Create a key, name it Jarvis and copy it. It's shown only once.", f"{_KEY_FILE} Paste it right after OPENROUTER_API_KEY=", _RESTART),
+          file=True),
+    _card("Gmail app password", "Lets Jarvis read your mail. It isn't an AI key and has no limit. Writing mails works without it.", key="gmail",
+          link=("Open Google", "https://myaccount.google.com/apppasswords"), steps=(
+              "Switch on 2-Step Verification in your Google account, if it's off.", "Click \"Open Google\", type Jarvis as the name and click Create.",
+              f"{_KEY_FILE} Paste the 16 letters after GMAIL_APP_PASSWORD= and your address after GMAIL_ADDRESS=", _RESTART), file=True),
+]

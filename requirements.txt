@@ -1,0 +1,53 @@
+# Jarvis runtime dependencies (Python 3.11, Windows x64, CPU only).
+# Ranges checked against PyPI on 2026-11-28, httpx2 on 2026-12-13. Install with:
+#   .venv\Scripts\python -m pip install -r requirements.txt
+
+# --- core ---
+numpy>=2.0,<3
+PyYAML>=6.0,<7
+python-dotenv>=1.2,<2
+
+# --- audio: mic, wake word, VAD (Silero VAD runs as a raw ONNX model, no PyTorch) ---
+sounddevice>=0.5,<0.6
+onnxruntime>=1.20,<2
+openwakeword==0.6.0     # only to download its models and to check our own version against it; Jarvis never imports it
+
+# --- speech-to-text (Groq's Whisper comes first; this is the backup on the laptop) ---
+faster-whisper>=1.2,<2
+
+# --- text-to-speech ---
+piper-tts>=1.8,<2
+
+# --- brain: cloud only, every provider via its OpenAI-compatible endpoint ---
+openai>=3.60,<4
+httpx2>=2.12,<3         # the web client inside openai
+
+# --- PC control ---
+pyautogui==0.9.54
+pywinauto==0.6.9
+pycaw>=20260927
+comtypes>=1.5
+screen-brightness-control>=0.27,<0.28
+psutil>=7.2,<8
+pynput>=1.8,<2
+pyperclip>=1.11,<2
+mss>=10.2,<11
+
+# --- Phase 3: documents, notifications, Wi-Fi and media control (checked on PyPI 2026-12-13) ---
+python-docx>=1.2,<2
+openpyxl>=3.1,<4
+pypdf>=7.3,<8
+windows-toasts>=1.4,<2
+winrt-Windows.Devices.Radios>=4!10.0.28000,<5!0
+winrt-Windows.Media.Control>=4!10.0.28000,<5!0
+
+# --- vision (contrib build includes YuNet/SFace; mediapipe needs it too) ---
+opencv-contrib-python>=5.1,<6
+mediapipe>=1.2,<2
+
+# --- memory / reminders ---
+APScheduler>=3.11,<4
+
+# --- the app (Qt Quick, in the Essentials package), the icon by the clock and shortcuts (checked 2026-12-19) ---
+PySide6-Essentials>=6.12,<7
+pywin32>=312

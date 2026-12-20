@@ -1,0 +1,78 @@
+"""Windows touches for the app's window: its own taskbar icon, dark rounded corners, the blurred desktop behind it,
+and coming to the front when asked."""
+from __future__ import annotations
+
+import ctypes
+import logging
+from ctypes import wintypes
+
+log = logging.getLogger("jarvis.app")
+
+_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_dwm = ctypes.WinDLL("dwmapi")
+_user32.IsIconic.argtypes = [wintypes.HWND]
+_user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+_user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+_user32.BringWindowToTop.argtypes = [wintypes.HWND]
+_user32.GetForegroundWindow.restype = wintypes.HWND
+_user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+_user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+_user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+_user32.AllowSetForegroundWindow.argtypes = [wintypes.DWORD]
+_dwm.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+_dwm.DwmExtendFrameIntoClientArea.argtypes = [wintypes.HWND, ctypes.c_void_p]
+
+_DARK, _CORNERS, _BACKDROP = 20, 33, 38       # DWMWA_USE_IMMERSIVE_DARK_MODE, _WINDOW_CORNER_PREFERENCE, _SYSTEMBACKDROP_TYPE
+_ROUND, _ACRYLIC = 2, 3
+
+
+class _Margins(ctypes.Structure):
+    _fields_ = [("left", ctypes.c_int), ("right", ctypes.c_int), ("top", ctypes.c_int), ("bottom", ctypes.c_int)]
+
+
+def app_id(name: str) -> None:
+    """So the taskbar shows the app with its own icon, not Python's."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(name))
+    except (OSError, AttributeError):
+        pass
+
+
+def _set(hwnd: int, attribute: int, value: int) -> bool:
+    v = ctypes.c_int(value)
+    return _dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(v), ctypes.sizeof(v)) == 0
+
+
+def glass(hwnd: int) -> bool:
+    """Dark mode, rounded corners, and the blurred desktop behind the see-through parts. True if Windows agreed."""
+    try:
+        _set(hwnd, _DARK, 1)
+        _set(hwnd, _CORNERS, _ROUND)
+        extended = _dwm.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(_Margins(-1, -1, -1, -1))) == 0
+        return extended and _set(hwnd, _BACKDROP, _ACRYLIC)
+    except OSError as e:
+        log.info("no glass effect: %s", e)
+        return False
+
+
+def let_others_take_focus() -> None:
+    """Called by a second copy of the app just before it asks the first one to come forward."""
+    try:
+        _user32.AllowSetForegroundWindow(0xFFFFFFFF)   # ASFW_ANY
+    except OSError:
+        pass
+
+
+def to_front(hwnd: int) -> None:
+    if _user32.IsIconic(hwnd):
+        _user32.ShowWindow(hwnd, 9)   # SW_RESTORE
+    if _user32.SetForegroundWindow(hwnd):
+        return
+    theirs = _user32.GetWindowThreadProcessId(_user32.GetForegroundWindow(), None)
+    mine = ctypes.windll.kernel32.GetCurrentThreadId()
+    if theirs and theirs != mine and _user32.AttachThreadInput(mine, theirs, True):
+        try:
+            _user32.BringWindowToTop(hwnd)
+            _user32.SetForegroundWindow(hwnd)
+        finally:
+            _user32.AttachThreadInput(mine, theirs, False)
