@@ -34,7 +34,7 @@ def sections(cfg) -> list[dict]:
         ("mail", "Gmail", "send", "Jarvis can search and read your Gmail, and write mails in Gmail on Comet. It never sends one without your yes.", _MAIL),
         ("notebook", "Notebook", "note", "Tell Jarvis what it should remember, and facts about you. It stays on this laptop, and you can read and change all of it on the "
          "Notebook page.", _NOTEBOOK),
-        ("pet", "Desktop pet", "spark", "The golden orb as a small companion on your desktop, on top of all windows. It works with this app closed.", _PET),
+        ("pet", "Desktop pet", "spark", "Jarvis as a small companion on your desktop: a holographic sphere with rings, on top of all windows. It works with this app closed.", _PET),
         ("recordings", "Recordings", "mic", "Voice notes, lectures and meetings: Jarvis listens to the file and tells you what's in it.", _RECORDINGS),
         ("camera", "Camera", "camera", "Everything here is off until you switch it on. The light next to the camera shows when it's on.", _CAMERA),
         ("app", "This app", "app", "You don't need the app open: Jarvis also works without it. This is what each page is for.", _APP),
@@ -133,8 +133,11 @@ _PET = [
     _card("What you can do with it", "Drag it: it stays where you drop it. Mouse wheel: bigger or smaller. Right-click: its menu.", steps=(
         "Click it to talk, without \"Hey Jarvis\". If Jarvis is asleep, this wakes it.", "Double-click it to type.",
         "Drop a file on it. It asks what to do: summarise it, mail it, or whatever you type.", "Move the mouse to and fro over it. It likes that.")),
-    _card("What it shows you", "Its bright eye follows your mouse. Blue ring and bars: it's listening. Violet: it's thinking. Gold bars: it's talking, with the words above it. Gold ring and hops: it "
-          "needs your yes or no. A hop with a tick: done. A shake: that didn't work. A blue arc: how much of a timer is left. Dim with z's: Jarvis isn't running."),
+    _card("What it shows you", "Its bright eye follows your mouse. Blue rings: it's listening. Violet rings that turn fast: it's thinking. A pulsing sphere: it's talking, with the words above it. Bright rings "
+          "and hops: it needs your yes or no. A hop with a tick: done. A shake: that didn't work. A blue arc: how much of a timer is left. Dim with z's: Jarvis isn't running."),
+    _card("Change its colour", "In Settings > Jarvis's colour, or by voice. \"One colour\": nine to choose from, or any other with the slider. \"Its mood\": yellow when it's happy, green for jokes, pink when it "
+          "cares, blue when it's sorry, red for warnings, violet when it's curious. \"Time of day\": gold in the morning, blue at night, with sunrise and dusk in between. The sphere in this app changes too.",
+          ("Change your colour to blue", "Change your colour with the time of day", "Change your colour with your mood", "अपना रंग नीला करो")),
 ]
 
 _RECORDINGS = [
@@ -160,7 +163,7 @@ _APP = [
     _card("Documents", "What Jarvis wrote or changed, and a form to have a new document written.", chip="Ctrl+3"),
     _card("Activity", "Every action Jarvis took, with the time and how it ended.", chip="Ctrl+4"),
     _card("Camera", "The switches for the camera features, and what the camera sees.", chip="Ctrl+5"),
-    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, the desktop pet, your mail IDs and your keys.", chip="Ctrl+6"),
+    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, the desktop pet, Jarvis's colour, your mail IDs and your keys.", chip="Ctrl+6"),
     _card("Notebook", "What Jarvis remembers for you, and facts about you. Click an entry to change it.", chip="Ctrl+8"),
     _card("Restart Jarvis", "Closing this window doesn't stop Jarvis: it keeps listening in the background. After you add a key, a bar at the top offers \"Restart Jarvis\". One click is "
           "enough, and the window stays open."),

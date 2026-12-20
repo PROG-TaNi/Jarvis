@@ -338,9 +338,22 @@ attachments in mails.
 
 **The desktop pet** (`pet.pyw`, `ui/app/pet.py`, `ui/app/qml/Pet*.qml`)
 - A process of its own, connected to Jarvis like the app. Jarvis doesn't count it as the app's window, or "open your app" would do nothing.
-- It's drawn by the processor, not the graphics chip: 93 MB instead of 185 MB of memory, at 0.6 % of the processor instead of 0.4 %. 14 pictures a second while
-  nothing happens, 5 when it dozes, 30 when it listens, thinks or talks.
+- It's drawn by the processor, not the graphics chip, which halves its memory. 0.9 % of the processor while nothing happens (16 pictures a second), less when it dozes (5), up to
+  1.8 % when it listens, thinks or talks (30).
 - It can't take the keyboard, or it would break Jarvis's own typing. Only its box to type in can.
+
+## The 3D sphere and its colours (added 2026-12-20)
+
+You asked (with a picture from Avengers: Age of Ultron): "make the jarvis pet shape be like this sphere instead of circle , and rotating sphere with rings reveloving around it
+in 3d", and options "that change jarvis custom color , or change jarvis as per the emotion of the reply it is giving , or the time of the day ( morning
+gold and night blue , and in between transition )".
+
+- **The sphere** (`ui/app/holo.py`, `ui/app/sphere.py`): about 16,000 points (25,000 in the app) on lines in space: a shell of glittering chips, a broken cage with rungs, an inner shell, ribbons around the core,
+  and three rings on axes of their own. Every picture is turned, projected with perspective and lit anew, with numpy on one processor core: about 3 ms for the pet, 7 ms in
+  the app. It replaced flat pictures that only turned. The pet and the app's Home page show the same one.
+- **What made it fast enough:** taking no new memory for a picture, the glow on a small grid, and no numbers near 1e-40 in the blur (that alone was a factor of nine).
+- **Colours** (`core/look.py`): brightness is turned into colour by a table, so any colour works. The mood comes from words in English, Hindi and Hinglish, without the AI: no extra
+  requests, no delay, and it works for every answer. What Jarvis is doing shows in the colour of the rings, so it's clear whatever the sphere's colour.
 
 ## Resumes (added 2026-12-20)
 
@@ -379,9 +392,9 @@ must not heat up, everything should be "very smooth", and the voice female and s
   start-up, notifications, AI keys, the safety rules, Quit Jarvis).
 - The look: dark navy glass (Windows' acrylic blur behind it), cut-corner HUD panels with cyan edges, a gold
   holographic orb inside rotating cyan rings, gold for Jarvis's voice and anything waiting on you, violet accents.
-  The orb and rings are pictures drawn by `scripts/make_art.py`, so they cost almost nothing to animate.
+  The rings are pictures drawn by `scripts/make_art.py`; the orb is drawn live, see "The 3D sphere and its colours".
 - Voices: Jenny (English) and Priyamvada (Hindi), both female; Cori too. Switch and preview them in Settings.
-- Heat: one timer drives every animation, at 20–30 frames a second while the window is in front, 10 behind other
+- Heat: one timer drives every animation, at 16–30 frames a second while the window is in front, 10 behind other
   windows, none when minimised or hidden. The voice meter is sampled only while the window shows.
 
 **Findings**

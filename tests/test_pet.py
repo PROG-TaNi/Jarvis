@@ -21,7 +21,7 @@ def test_it_comes_back_where_you_left_it(tmp_path):
     pet.save((900, 120), 190, False, file)
     assert pet.load(file) == {"place": (900, 120), "size": 190, "talks": False}
     file.write_text('{"x": 5, "y": 6, "size": 9999}', encoding="utf-8")
-    assert pet.load(file) == {"place": (5, 6), "size": pet.BIGGEST, "talks": True}
+    assert pet.load(file) == {"place": (5 - 34, 6 - 34), "size": pet.BIGGEST, "talks": True}     # from before the window grew: its middle stays where it was
     for broken in ("", "[]", '{"x": "left", "y": 1}', '{"size": null}'):
         file.write_text(broken, encoding="utf-8")
         assert pet.load(file)["place"] is None
@@ -106,7 +106,9 @@ from PySide6.QtTest import QTest
 from ui.app.bridge import Bridge
 from ui.app.demo import snapshot
 from ui.app.main import QML
+from ui.app.sphere import register
 
+register()
 app = QGuiApplication([])
 bridge = Bridge(demo=True)
 bridge._send = lambda message: print("SENT", message)
@@ -140,7 +142,7 @@ window.setPosition(200, 200); window.show()
 bubble = window.findChild(QObject, "bubble")
 QTest.qWait(900); print("OLD WORDS", bubble.property("words") == "" and bridge.lastLine != {})
 bridge.receive({"type": "chat", "item": {"id": 99, "who": "jarvis", "text": "It is four o'clock.", "at": 1}}); QTest.qWait(50); print("NEW WORDS", bubble.property("words"), bubble.isVisible())
-left, right, none, middle = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, QPoint(95, 95)
+left, right, none, middle = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier, QPoint(112, 112)
 print("FOCUS", bool(window.flags() & Qt.WindowType.WindowDoesNotAcceptFocus), bool(window.flags() & Qt.WindowType.WindowStaysOnTopHint))
 QTest.mouseClick(window, left, none, middle); QTest.qWait(400); print("BOX", box.isVisible())
 QTest.mouseClick(window, right, none, middle); QTest.qWait(50)

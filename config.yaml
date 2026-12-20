@@ -232,6 +232,10 @@ app:                            # the window with the orb (app.pyw). Jarvis itse
   open_with_jarvis: false       # open the app whenever Jarvis starts (also in the app: Settings > General)
   pet: false                    # the golden orb on the desktop (also in the app, and in the menu of the icon by the clock)
 
+look:                           # Jarvis's colour, in the app and as the desktop pet (also in the app: Settings > Jarvis's colour)
+  colour: "#FF961E"
+  follow: one                   # one = always that colour, mood = how its answers feel, day = the time of day
+
 camera:                         # all of this is off until you switch it on: by voice, in the app, or from the icon by the clock
   index: 0                      # which camera, if there are several
   width: 320                    # watching works on small pictures, which keeps the laptop cool ...

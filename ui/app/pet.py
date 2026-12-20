@@ -24,7 +24,8 @@ log = logging.getLogger("jarvis.pet")
 
 FILE = DATA / "pet.json"
 SMALLEST, NORMAL, BIGGEST = 80, 140, 280
-ROOM = 1.36          # the window is this much bigger than the orb, for its glow and its jumps
+ROOM = 1.6           # the window is this much bigger than the sphere, for its rings, its glow and its jumps
+_ROOM_BEFORE = 1.36  # in files without "room"
 _LISTEN = (".mp3", ".m4a", ".wav", ".opus", ".ogg", ".flac", ".mp4", ".mkv", ".mov", ".webm", ".aac")
 
 
@@ -32,8 +33,10 @@ def load(file: Path = FILE) -> dict:
     """Where it stands, how big it is, and whether it shows Jarvis's words."""
     try:
         d = json.loads(file.read_text(encoding="utf-8"))
-        place = (int(d["x"]), int(d["y"])) if "x" in d and "y" in d else None
-        return {"place": place, "size": min(max(int(d.get("size", NORMAL)), SMALLEST), BIGGEST), "talks": bool(d.get("talks", True))}
+        size = min(max(int(d.get("size", NORMAL)), SMALLEST), BIGGEST)
+        more = round((ROOM - float(d.get("room", _ROOM_BEFORE))) * size / 2)   # the window has grown since: keep the middle where it was
+        place = (int(d["x"]) - more, int(d["y"]) - more) if "x" in d and "y" in d else None
+        return {"place": place, "size": size, "talks": bool(d.get("talks", True))}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {"place": None, "size": NORMAL, "talks": True}
 
@@ -41,7 +44,7 @@ def load(file: Path = FILE) -> dict:
 def save(place, size: int, talks: bool, file: Path = FILE) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     temp = file.with_suffix(".tmp")
-    temp.write_text(json.dumps({"x": place[0], "y": place[1], "size": size, "talks": talks}), encoding="utf-8")
+    temp.write_text(json.dumps({"x": place[0], "y": place[1], "size": size, "talks": talks, "room": ROOM}), encoding="utf-8")
     os.replace(temp, file)
 
 
@@ -96,10 +99,11 @@ def main(argv: list[str] | None = None) -> int:
 
         _log_to_file()
     os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"   # for the sphere: more threads would only keep more of the processor awake
     os.environ.setdefault("QT_QUICK_BACKEND", "software")   # so small a picture needs no graphics chip: half the memory, and less heat
 
-    from PySide6.QtCore import Property, QObject, QPointF, QTimer, QUrl, Signal, Slot
-    from PySide6.QtGui import QCursor, QFont, QGuiApplication, QIcon, QRegion
+    from PySide6.QtCore import Property, QObject, QPointF, Qt, QTimer, QUrl, Signal, Slot
+    from PySide6.QtGui import QCursor, QFont, QGuiApplication, QIcon
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow
@@ -107,7 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     from ui.app import winfx
     from ui.app.bridge import Bridge
     from ui.app.main import ICON, QML
+    from ui.app.sphere import register
 
+    register()
     winfx.app_id("Jarvis.Assistant")
     QQuickWindow.setDefaultAlphaBuffer(True)
     app = QGuiApplication([sys.argv[0]])
@@ -189,15 +195,8 @@ def main(argv: list[str] | None = None) -> int:
         def appear(self, window) -> None:
             self.window = window
             window.setPosition(*self.place)
-            self._cut_out()
             self._stay_on_top()
             self._on_top.start()
-
-        def _cut_out(self) -> None:
-            """Only the orb itself takes clicks: next to it, they go to the window behind."""
-            if self.window and not preview:
-                edge = round(self.side * 0.03)
-                self.window.setMask(QRegion(edge, edge, self.side - 2 * edge, self.side - 2 * edge, QRegion.RegionType.Ellipse))
 
         def _stay_on_top(self) -> None:
             if self.window and not preview:
@@ -220,7 +219,6 @@ def main(argv: list[str] | None = None) -> int:
                 shift = (before - self.side) // 2
                 self.window.setPosition(self.window.x() + shift, self.window.y() + shift)
                 self.changed.emit()
-                self._cut_out()
                 self._later.start()
 
         def _save(self) -> None:
@@ -332,6 +330,15 @@ def main(argv: list[str] | None = None) -> int:
                 socket.disconnected.connect(socket.deleteLater)
                 pet.reacted.emit("hello")
         server.newConnection.connect(knocked)
+
+        def renew() -> None:
+            from ui.launch import start_pet
+
+            pet._save()
+            server.close()   # or the new one would find this one, and leave
+            start_pet()
+            app.quit()
+        bridge.renew.connect(renew, Qt.ConnectionType.SingleShotConnection)
     if pretend:
         from ui.app.demo import Demo
 

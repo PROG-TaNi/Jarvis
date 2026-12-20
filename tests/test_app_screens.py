@@ -14,10 +14,11 @@ from core.paths import ROOT
     ["--page", "home"],
     ["--page", "tasks", "--asking", "--state", "asking"],
     ["--page", "settings", "--asleep", "--size", "1040x660"],
+    ["--page", "settings", "--look", "mood"],
     ["--page", "camera", "--state", "idle", "--outdated"],
     ["--page", "guide", "--section", "keys", "--size", "1040x660"],
     ["--page", "notebook", "--size", "1040x660"],
-], ids=["home", "tasks-asking", "settings-asleep-small", "camera", "guide-small", "notebook-small"])
+], ids=["home", "tasks-asking", "settings-asleep-small", "settings-mood", "camera", "guide-small", "notebook-small"])
 def test_the_app_draws_without_warnings(tmp_path, args):
     picture = tmp_path / "app.png"
     run = subprocess.run([sys.executable, str(ROOT / "app.pyw"), "--preview", str(picture), *args],
@@ -38,7 +39,9 @@ import ui.app.bridge as module
 from ui.app.demo import snapshot
 from ui.app.frames import CameraPictures
 from ui.app.main import QML
+from ui.app.sphere import register
 
+register()
 app = QGuiApplication([])
 module.QDesktopServices = type("Desktop", (), {"openUrl": staticmethod(lambda url: print("OPENED", url.toString()))})
 bridge, engine = module.Bridge(demo=True), QQmlApplicationEngine()

@@ -43,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--asking", action="store_true", help="demo: Jarvis is asking a question")
     ap.add_argument("--outdated", action="store_true", help="demo: Jarvis has changed since it was started")
     ap.add_argument("--asleep", action="store_true", help="demo: Jarvis isn't running")
+    ap.add_argument("--look", default="one", choices=["one", "mood", "day"], help="demo: what Jarvis's colour follows")
     ap.add_argument("--no-glass", action="store_true", help="no blurred desktop behind the window")
     args = ap.parse_args(argv)
     if sys.stdout is None or sys.stderr is None:   # started without a console (pythonw)
@@ -50,8 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.preview is None:   # a preview is a check, not something to keep a record of
         _log_to_file()
     os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
+    os.environ["OPENBLAS_NUM_THREADS"] = "1"   # for the sphere: more threads would only keep more of the processor awake
 
-    from PySide6.QtCore import QTimer, QUrl
+    from PySide6.QtCore import Qt, QTimer, QUrl
     from PySide6.QtGui import QFont, QGuiApplication, QIcon
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtQml import QQmlApplicationEngine
@@ -60,7 +62,9 @@ def main(argv: list[str] | None = None) -> int:
     from ui.app import winfx
     from ui.app.bridge import Bridge
     from ui.app.frames import CameraPictures
+    from ui.app.sphere import register
 
+    register()
     preview = args.preview is not None
     winfx.app_id("Jarvis.Assistant")
     QQuickWindow.setDefaultAlphaBuffer(True)
@@ -124,11 +128,20 @@ def main(argv: list[str] | None = None) -> int:
                 socket.disconnected.connect(socket.deleteLater)
         server.newConnection.connect(knocked)
 
+        def renew() -> None:
+            from ui.launch import start_app
+
+            server.close()   # or the new one would find this one, and leave
+            start_app()
+            app.quit()
+        bridge.renew.connect(renew, Qt.ConnectionType.SingleShotConnection)
+
     if args.demo or preview:
         from ui.app.demo import Demo
 
         window.setProperty("demo", Demo(bridge, asking=args.asking, asleep=args.asleep, state=args.state))
         bridge._outdated = args.outdated
+        bridge.setSetting("look.follow", args.look)
         bridge.changed.emit()
     if not (preview or args.no_glass):
         window.setProperty("glass", winfx.glass(int(window.winId())))

@@ -22,12 +22,12 @@ ApplicationWindow {
     readonly property bool maximized: visibility === Window.Maximized
     readonly property bool busy: ["listening", "hearing", "thinking", "acting", "speaking", "asking", "dictating"].indexOf(bridge.state) >= 0
 
-    // One clock drives every animation: 30 frames a second while Jarvis is busy, 20 when it's quiet,
+    // One clock drives every animation: 30 frames a second while Jarvis is busy, 16 when it's quiet,
     // 10 when you're in another window, none when this one is minimised. That keeps the laptop cool.
     signal tick(real dt)
     Timer {
         id: frames
-        interval: !window.active ? 100 : window.busy ? 33 : 50
+        interval: !window.active ? 100 : window.busy ? 33 : 60
         repeat: true
         running: window.shown
         property double last: 0

@@ -141,6 +141,12 @@ Item {
                     }
                 }
 
+                LookPanel {
+                    app: page.app
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: wanted
+                }
+
                 HudPanel {
                     title: "General"
                     glyph: Theme.glyphs.settings
@@ -172,7 +178,7 @@ Item {
                         HudSwitch {
                             Layout.fillWidth: true
                             text: "Desktop pet"
-                            hint: "The golden orb floats on your desktop. Click it to talk, double-click to type, drop a file on it, drag it anywhere."
+                            hint: "Jarvis floats on your desktop, as a sphere with rings. Click it to talk, double-click to type, drop a file on it, drag it anywhere."
                             checked: page.st.pet === true
                             onToggled: bridge.setSetting("app.pet", checked)
                         }

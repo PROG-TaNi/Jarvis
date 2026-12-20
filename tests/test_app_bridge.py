@@ -181,6 +181,28 @@ def test_after_a_change_the_app_offers_to_restart_jarvis_itself(bridge, monkeypa
     assert started == [1] and bridge.waking and not bridge.restarting and not bridge.outdated
 
 
+def test_the_window_and_the_pet_make_way_for_newer_ones_when_jarvis_comes_back(bridge, monkeypatch):
+    import time
+
+    from ui.app import bridge as module
+    renewed, changed = [], [bridge._born - 10]
+    bridge.renew.connect(lambda: renewed.append(1)), monkeypatch.setattr(module, "_screens_changed_at", lambda: changed[0])
+
+    def jarvis(pid):
+        snap = demo.snapshot()
+        bridge.receive(snap | {"info": snap["info"] | {"pid": pid}})
+    jarvis(1), jarvis(2)                                 # a restart without new files: the same window stays
+    assert not renewed
+    changed[0] = time.time()
+    jarvis(2)                                            # new files, but it's still the same Jarvis
+    assert not renewed
+    jarvis(3)
+    assert renewed == [1]
+    changed[0] = time.time() + 3600                      # a file from the future would never stop it
+    jarvis(4)
+    assert renewed == [1] and module._screens_changed_at() > 0
+
+
 def test_your_keys_and_jarvis_files_count_as_a_change(tmp_path, monkeypatch):
     import os
     from ui.app import bridge as module

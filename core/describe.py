@@ -12,7 +12,7 @@ _MEDIA = {"pause": "Pause the music", "play": "Play the music", "next": "Next tr
 # Fluent icon names the app knows: they are only hints
 _ICONS = {"open_anything": "open", "window": "window", "list_windows": "window", "jarvis_app": "app", "find_files": "search",
           "read_file": "read", "edit_file": "edit", "create_file": "doc", "undo_edit": "undo", "take_note": "note", "read_notes": "note",
-          "write_document": "doc", "make_resume": "doc", "remember": "note", "recall": "note", "forget": "trash", "desktop_pet": "app", "type_text": "keyboard", "press_keys": "keyboard", "take_down": "keyboard", "take_back": "keyboard",
+          "write_document": "doc", "make_resume": "doc", "remember": "note", "recall": "note", "forget": "trash", "desktop_pet": "app", "jarvis_colour": "brightness", "type_text": "keyboard", "press_keys": "keyboard", "take_down": "keyboard", "take_back": "keyboard",
           "dictation": "mic", "mouse": "mouse", "clipboard": "clipboard", "volume": "volume", "brightness": "brightness",
           "media": "media", "play_music": "media", "wifi": "wifi", "computer_status": "health", "screenshot": "camera", "power": "power", "clock": "clock",
           "timer": "timer", "search_web": "globe", "look_up": "globe", "listen_to": "mic", "weather": "weather", "check_mail": "read", "read_mail": "read", "show_mail": "open", "write_mail": "edit", "attach_files": "doc", "mail_from": "open", "send_mail": "globe", "answered": "chat", "startup": "power",
@@ -54,6 +54,8 @@ def label(action: str, a: dict[str, Any] | None = None) -> str:
         return f"Play {a.get('what') or a.get('by') or 'music'} on Spotify"
     if action == "desktop_pet":
         return "Show the desktop pet" if a.get("show", True) not in (False, "false") else "Hide the desktop pet"
+    if action == "jarvis_colour":
+        return f"Change Jarvis's colour to {a['colour']}" if a.get("colour") else f"Jarvis's colour follows {'its mood' if a.get('follow') == 'mood' else 'the time of day'}"
     if action == "make_resume":
         return "Make a resume for a job"
     if action == "write_document":

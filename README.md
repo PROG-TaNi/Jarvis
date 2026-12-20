@@ -54,7 +54,8 @@ Say them after "Hey Jarvis", or type them in the app.
 | "Mail Rohan that I'll be late" | Writes it, opens it in Gmail in Comet, asks from which mail ID, and sends it after your yes |
 | "Mail my resume to Rohan" · "Attach my timetable to the mail" | Finds the file, attaches it in Gmail, and names it when it asks whether to send |
 | "Remember that the spare key is with Rohan" · "Who has my spare key?" · "How old am I?" | Writes it into the notebook · looks there. See "The notebook" below. |
-| "Show the desktop pet" · "Hide the pet" | The golden orb on your desktop. See "The desktop pet" below. |
+| "Show the desktop pet" · "Hide the pet" | Jarvis on your desktop, as a sphere with rings. See "The desktop pet" below. |
+| "Change your colour to blue" · "Change your colour with the time of day" · "... with your mood" | See "Jarvis's colour" below |
 | "Summarise my biology lecture" · "What does Rohan's voice note say?" | Listens to the recording, after your yes, and tells you. See "Recordings" below. |
 | "Write a report on solar energy in India" | Written in the background (about a page in under a minute); the Tasks page shows the progress, and the file goes to Documents\Jarvis |
 | "Make my resume for this job" (copy the job description first) | Makes a new resume in the design of the one you have, reworded for that job. See "Resumes" below. |
@@ -189,7 +190,7 @@ The app's Notebook page (Ctrl+8) shows all of it: facts about you on the left, e
 
 ## The desktop pet
 
-The golden orb, on top of all your windows, where you put it. Switch it on with "show the desktop pet", in Settings > General, or with a
+A holographic sphere that turns in 3D, with rings revolving around it, on top of all your windows, where you put it. Switch it on with "show the desktop pet", in Settings > General, or with a
 right-click on the icon by the clock. It comes back whenever Jarvis starts. It works without the app.
 
 | You | The pet |
@@ -205,16 +206,25 @@ right-click on the icon by the clock. It comes back whenever Jarvis starts. It w
 | It shows | Meaning |
 |---|---|
 | Its eye follows your mouse | It's there. After three quiet minutes it dozes |
-| Blue ring and bars | Listening. The bars are your voice |
-| Violet, fast | Thinking or working |
-| Gold bars and a speech bubble | Talking |
-| Gold ring, hopping, Yes and No | It needs your answer |
+| Blue rings | Listening. Its outer parts move with your voice |
+| Violet rings, turning fast | Thinking or working |
+| Pulsing, with a speech bubble | Talking |
+| Bright rings, hopping, Yes and No | It needs your answer |
 | A hop and a green tick · a shake and a red cross | Done · that didn't work |
 | A blue arc | How much of a timer is left |
 | Dim, with a crossed-out microphone · dim, with z's | Listening is paused · Jarvis isn't running |
 
-It never takes the keyboard from the window you work in, except for its box to type in. It costs about 0.6 % of the processor, 1.5 % while
-it talks, and under 100 MB of memory. Full-screen games and videos may cover it, or be covered by it; hide it with its menu.
+It never takes the keyboard from the window you work in, except for its box to type in. It costs about 0.9 % of the processor, 1.5 to 2 % while
+it listens, thinks or talks, and 110 MB of memory. Full-screen games and videos may cover it, or be covered by it; hide it with its menu.
+
+## Jarvis's colour
+
+Settings > Jarvis's colour, or by voice. It's the colour of the sphere in the app and of the desktop pet.
+
+- **One colour:** nine to choose from, or any other with the slider. "Change your colour to purple", "अपना रंग नीला करो".
+- **Its mood:** the colour shows how an answer feels: yellow for happy, green for joking, pink for caring, blue for sorry, red for a warning, violet for
+  curious. Otherwise it has the colour you chose. Jarvis tells the mood by the words of the answer, on the laptop, so it's a good guess, not mind reading.
+- **Time of day:** gold in the morning and all day, red and violet at dusk, blue at night, violet and rose before sunrise. It glides from one to the next.
 
 ## The app
 
@@ -414,7 +424,7 @@ Start with the health check:
 5. `.venv\Scripts\python doctor.py --models --brain`
 6. `.venv\Scripts\python -m pytest -q` runs the tests. They use no API calls.
 
-The app's pictures (the orb, the rings, the icons) are drawn by `scripts\make_art.py`; run it again after
+Jarvis itself, the sphere, is drawn live by `ui\app\holo.py`. The app's pictures (the cyan rings, the icons) are drawn by `scripts\make_art.py`; run it again after
 changing it. `.venv\Scripts\python app.pyw --demo` shows the app with made-up data, without Jarvis.
 
 ## Folders

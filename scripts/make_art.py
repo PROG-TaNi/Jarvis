@@ -1,8 +1,9 @@
 """Draws Jarvis's pictures into ui/assets, from numbers only (no outside pictures):
 
-  orb/   the gold holographic orb, in layers that the app turns at different speeds
-  hud/   the cyan rings around it, and the window's backdrop
+  hud/   the cyan rings around Jarvis, and the window's backdrop
   jarvis.ico / jarvis.png and tray-*.ico   the purple logo on a transparent background: the app icon and the icons by the clock
+
+Jarvis itself, the sphere, isn't a picture: ui/app/holo.py draws it live.
 
     .venv\\Scripts\\python scripts\\make_art.py           # everything
     .venv\\Scripts\\python scripts\\make_art.py --logo    # only the logo
@@ -26,7 +27,6 @@ def _lut(stops) -> np.ndarray:
     return np.stack([np.interp(xs, [s for s, _ in stops], [c[i] for _, c in stops]) for i in range(3)], 1).astype(np.float32)
 
 
-GOLD = _lut([(0, (0, 0, 0)), (0.16, (120, 36, 0)), (0.4, (238, 122, 14)), (0.62, (255, 180, 50)), (0.84, (255, 226, 140)), (1, (255, 250, 230))])
 CYAN = _lut([(0, (0, 0, 0)), (0.25, (0, 70, 120)), (0.55, (24, 168, 236)), (0.82, (120, 226, 255)), (1, (236, 252, 255))])
 GREY = _lut([(0, (0, 0, 0)), (0.3, (60, 66, 82)), (0.7, (150, 158, 180)), (1, (230, 234, 242))])
 
@@ -47,198 +47,6 @@ def _bloom(img: Image.Image, *blurs: tuple[float, float]) -> np.ndarray:
     for radius, weight in blurs:
         out += weight * np.asarray(img.filter(ImageFilter.GaussianBlur(radius)), np.float32) / 255
     return out
-
-
-def _turn(ax: float, ay: float, az: float) -> np.ndarray:
-    cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
-    rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
-    ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
-    rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
-    return rz @ ry @ rx
-
-
-class Sphere:
-    """Draws data fragments on a see-through sphere, seen from the front."""
-
-    def __init__(self, draw: ImageDraw.ImageDraw, rng: np.random.Generator, centre: float, radius: float, tilt: np.ndarray):
-        self.d, self.rng, self.c, self.r, self.tilt = draw, rng, centre, radius, tilt
-
-    def _points(self, n: int):
-        p = self.rng.normal(size=(n, 3))
-        p /= np.linalg.norm(p, axis=1, keepdims=True)
-        east = np.cross([0.0, 1.0, 0.0], p)
-        east /= np.linalg.norm(east, axis=1, keepdims=True) + 1e-9
-        return p, east, np.cross(p, east)
-
-    def _xy(self, v) -> tuple[float, float]:
-        return self.c + self.r * v[0], self.c - self.r * v[1]
-
-    def _depth(self, p) -> np.ndarray:
-        return 0.28 + 0.72 * ((p @ self.tilt.T)[:, 2] + 1) / 2   # the far side is dimmer
-
-    def chips(self, n: int, bright: float, widths=(2, 3, 4, 6), along: float = 0.6, length=0.035) -> None:
-        rng = self.rng
-        p, east, north = self._points(n)
-        d = np.where((rng.random(n) < along)[:, None], east, north)
-        ln = np.clip(rng.lognormal(math.log(length), 0.55, n), 0.008, 0.11)
-        a, b = (p - d * ln[:, None] / 2) @ self.tilt.T, (p + d * ln[:, None] / 2) @ self.tilt.T
-        level = np.where(rng.random(n) < 0.05, 1.0, 0.18 + 0.82 * rng.beta(2.0, 2.4, n)) * self._depth(p) * bright
-        width = rng.choice(widths, n, p=[0.42, 0.32, 0.18, 0.08][:len(widths)] / np.sum([0.42, 0.32, 0.18, 0.08][:len(widths)]))
-        for i in np.argsort(level):
-            self.d.line([self._xy(a[i]), self._xy(b[i])], fill=int(min(level[i], 1) * 255), width=int(width[i]))
-
-    def bands(self, heights, per_band: int, bright: float) -> None:
-        """Rings of fragments along a few latitudes, like the frame of a gyroscope."""
-        rng = self.rng
-        for h in heights:
-            ring = math.sqrt(1 - h * h)
-            for t in rng.uniform(0, TAU, per_band):
-                span = rng.uniform(0.02, 0.09)
-                pts = np.array([[ring * math.cos(t + s), h + rng.normal(0, 0.004), ring * math.sin(t + s)] for s in np.linspace(0, span, 6)])
-                z = (pts @ self.tilt.T)[:, 2].mean()
-                level = (0.3 + 0.7 * (z + 1) / 2) * bright * rng.uniform(0.5, 1)
-                self.d.line([self._xy(v @ self.tilt.T) for v in pts], fill=int(min(level, 1) * 255), width=int(rng.choice([2, 3, 4])))
-
-    def panels(self, n: int, bright: float, size=(0.012, 0.045), screens: bool = False) -> None:
-        rng = self.rng
-        p, east, north = self._points(n)
-        sa = rng.uniform(*size, n)[:, None]
-        sb = sa * rng.uniform(0.35, 1.0, n)[:, None]
-        corners = [(p - east * sa - north * sb) @ self.tilt.T, (p + east * sa - north * sb) @ self.tilt.T,
-                   (p + east * sa + north * sb) @ self.tilt.T, (p - east * sa + north * sb) @ self.tilt.T]
-        level = (0.25 + 0.75 * rng.beta(2, 2, n)) * self._depth(p) * bright
-        filled = rng.random(n) < (0.2 if screens else 0.5)
-        for i in np.argsort(level):
-            poly = [self._xy(c[i]) for c in corners]
-            v = int(min(level[i], 1) * 255)
-            if filled[i]:
-                self.d.polygon(poly, fill=int(v * 0.5), outline=v)
-            else:
-                self.d.polygon(poly, outline=v, width=2)
-            if screens:   # lines of "text" on a little screen
-                c0, c1, c2, c3 = (np.array(xy) for xy in poly)
-                lines = int(rng.integers(3, 7))
-                for k in range(lines):
-                    t = (k + 1) / (lines + 1)
-                    left, right = c0 + (c3 - c0) * t, c1 + (c2 - c1) * t
-                    right = left + (right - left) * rng.uniform(0.3, 0.95)
-                    self.d.line([tuple(left + (right - left) * 0.08), tuple(right)], fill=int(v * 0.65), width=2)
-
-    def circles(self, count: int, bright: float) -> None:
-        """Dashed great circles at random angles."""
-        rng = self.rng
-        t = np.linspace(0, TAU, 1441)
-        for _ in range(count):
-            turn = _turn(*rng.uniform(0, TAU, 3))
-            pts = np.stack([np.cos(t), np.sin(t), np.zeros_like(t)], 1) * rng.uniform(0.8, 1.0) @ turn.T
-            i, on = 0, bool(rng.random() < 0.5)
-            while i < len(t) - 1:
-                j = min(i + int(rng.uniform(10, 140) if on else rng.uniform(4, 45)), len(t) - 1)
-                if on:
-                    seg = pts[i:j + 1]
-                    level = (0.22 + 0.78 * (seg[:, 2].mean() + 1) / 2) * bright * rng.uniform(0.6, 1)
-                    self.d.line([self._xy(v) for v in seg], fill=int(min(level, 1) * 255), width=int(rng.choice([2, 3, 4])))
-                    if rng.random() < 0.25:   # a bead on the line
-                        x, y = self._xy(seg[-1])
-                        self.d.rectangle([x - 4, y - 4, x + 4, y + 4], fill=int(min(level * 1.2, 1) * 255))
-                on, i = not on, j
-
-
-def _rim(draw, rng, c: float, r: float, spikes: int, debris: int, arcs: int, scale: float = 1.0) -> None:
-    """Streaks, specks and broken arcs around the edge: data flying off the sphere."""
-    for _ in range(spikes):
-        th = rng.uniform(0, TAU)
-        r0 = r * rng.uniform(0.93, 1.03)
-        ln = r * float(np.clip(rng.lognormal(math.log(0.06), 0.6), 0.015, 0.24))
-        level = rng.uniform(0.35, 1.0)
-        draw.line([(c + r0 * math.cos(th), c + r0 * math.sin(th)), (c + (r0 + ln) * math.cos(th), c + (r0 + ln) * math.sin(th))],
-                  fill=int(level * 255), width=int(rng.choice([2, 3, 4]) * scale))
-    for _ in range(debris):
-        th = rng.uniform(0, TAU)
-        out = min(rng.exponential(0.09), 0.38)
-        rr = r * (1.0 + out)
-        level = rng.uniform(0.25, 0.95) * max(0.0, 1 - out / 0.4)
-        x, y, s = c + rr * math.cos(th), c + rr * math.sin(th), rng.uniform(1.5, 5) * scale
-        draw.rectangle([x - s, y - s * rng.uniform(0.4, 1), x + s, y + s * rng.uniform(0.4, 1)], fill=int(level * 255))
-    for _ in range(arcs):
-        rr = r * rng.uniform(1.0, 1.1)
-        start = rng.uniform(0, 360)
-        draw.arc([c - rr, c - rr, c + rr, c + rr], start, start + rng.uniform(4, 38), fill=int(rng.uniform(0.4, 1) * 255),
-                 width=int(rng.choice([3, 4, 6]) * scale))
-
-
-def _swirl(draw, c: float, r: float, scale: float = 1.0) -> None:
-    """The bright spiral and the small ring at the heart of the orb."""
-    cx, cy = c - 0.03 * r, c + 0.02 * r
-    start, span, steps = math.radians(205), math.radians(275), 320
-    for k in range(steps):
-        t0, t1 = k / steps, (k + 1) / steps
-        pts = []
-        for t in (t0, t1):
-            a, rr = start + span * t, r * (0.47 - 0.07 * t)
-            pts.append((cx + rr * math.cos(a), cy + rr * 0.92 * math.sin(a)))
-        draw.line(pts, fill=int((0.52 - 0.26 * t0 ** 2) * 255), width=max(2, int((4 + 18 * (1 - t0) ** 1.3) * scale)))
-    rr = 0.31 * r
-    draw.arc([c - rr, c - rr * 0.95, c + rr, c + rr * 0.95], 15, 150, fill=120, width=int(5 * scale))
-    for rr, w, v in ((0.088, 8, 190), (0.052, 3, 150)):
-        draw.ellipse([c - rr * r, c - rr * r, c + rr * r, c + rr * r], outline=v, width=int(w * scale))
-    rr = 0.018 * r
-    draw.ellipse([c - rr, c - rr, c + rr, c + rr], fill=255)
-
-
-def _soft(size: int, radius: float, power: float, peak: float) -> np.ndarray:
-    y, x = np.mgrid[0:size, 0:size].astype(np.float32)
-    d = np.hypot(x - (size - 1) / 2, y - (size - 1) / 2) / (size / 2)
-    return peak * np.exp(-((d / radius) ** power))
-
-
-def orb_layers(seed: int = 11, size: int = 1536, out: int = 640) -> dict[str, Image.Image]:
-    rng = np.random.default_rng(seed)
-    c, r = size / 2, size * 0.33
-    layers = {}
-
-    shell = Image.new("L", (size, size))
-    s = Sphere(ImageDraw.Draw(shell), rng, c, r, _turn(0.42, 0.3, 0.12))
-    s.chips(3600, 1.0)
-    s.panels(380, 0.95)
-    s.bands((-0.55, -0.18, 0.28, 0.62), 70, 0.9)
-    _rim(ImageDraw.Draw(shell), rng, c, r, spikes=190, debris=360, arcs=46)
-    layers["shell"] = _colour(_bloom(shell, (5, 0.55), (22, 0.45)), GOLD, out)
-
-    inner = Image.new("L", (size, size))
-    s = Sphere(ImageDraw.Draw(inner), rng, c, r * 0.64, _turn(-0.3, 0.8, -0.2))
-    s.chips(1500, 0.62, length=0.03)
-    s.panels(34, 0.75, size=(0.05, 0.11), screens=True)
-    s.panels(140, 0.55)
-    layers["inner"] = _colour(_bloom(inner, (5, 0.5), (24, 0.4)), GOLD, out)
-
-    arcs = Image.new("L", (size, size))
-    Sphere(ImageDraw.Draw(arcs), rng, c, r * 0.97, np.eye(3)).circles(7, 0.85)
-    layers["arcs"] = _colour(_bloom(arcs, (4, 0.5), (18, 0.4)), GOLD, out)
-
-    swirl = Image.new("L", (size, size))
-    _swirl(ImageDraw.Draw(swirl), c, r)
-    layers["swirl"] = _colour(_bloom(swirl, (6, 0.7), (26, 0.5), (70, 0.25)), GOLD, out)
-
-    layers["glow"] = _colour(_soft(256, 0.62, 2.0, 0.42), GOLD)
-    layers["core"] = _colour(_soft(256, 0.2, 2.0, 1.0) + _soft(256, 0.42, 1.6, 0.3), GOLD)
-    return layers
-
-
-# --- the cyan rings around the orb ---------------------------------------------------------------------
-
-def pet_body(size: int = 512) -> Image.Image:
-    """What the desktop pet has behind the orb's lines: dark glass with an amber heart, and a glow that has faded out before the picture ends."""
-    y, x = np.mgrid[0:size, 0:size]
-    r = np.hypot(x - (size - 1) / 2, y - (size - 1) / 2) / (size / 2)
-    edge = 0.66   # the orb ends here
-    body = np.clip((edge - r) / 0.05, 0, 1) * (0.60 + 0.22 * np.clip(r / edge, 0, 1) ** 2)
-    glow = np.where(r > edge - 0.05, 0.55 * np.clip(1 - (r - edge + 0.05) / (1.02 - edge), 0, 1) ** 2.4, 0) * (1 - body)
-    alpha = np.clip(body + glow, 0, 1)
-    share = (glow / np.maximum(alpha, 1e-6))[..., None]
-    glass = np.array([24, 12, 4]) + np.array([185, 100, 26]) * np.clip(1 - r / (edge * 1.02), 0, 1)[..., None] ** 1.1
-    colour = glass * (1 - share) + np.array([255, 150, 40]) * share
-    return Image.fromarray(np.dstack([np.clip(colour, 0, 255), alpha * 255]).round().astype("uint8"), "RGBA")
 
 
 def _font(size: int):
@@ -375,11 +183,7 @@ def save_icon(image: Image.Image, path: Path, sizes: list[int]) -> None:
 
 def main() -> int:
     if "--logo" not in sys.argv[1:]:
-        for folder in (ASSETS / "orb", ASSETS / "hud"):
-            folder.mkdir(parents=True, exist_ok=True)
-        for name, image in orb_layers().items():
-            image.save(ASSETS / "orb" / f"{name}.png", optimize=True)
-        pet_body().save(ASSETS / "orb" / "body.png", optimize=True)
+        (ASSETS / "hud").mkdir(parents=True, exist_ok=True)
         for name, image in rings().items():
             image.save(ASSETS / "hud" / f"ring-{name}.png", optimize=True)
         backdrop().save(ASSETS / "hud" / "backdrop.png", optimize=True)

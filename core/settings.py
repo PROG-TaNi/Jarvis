@@ -11,6 +11,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 
+from core import look
 from core.paths import MODELS, ROOT
 
 log = logging.getLogger("jarvis.settings")
@@ -58,7 +59,9 @@ EDITABLE: dict[str, Callable[[Any], Any]] = {
     "audio.chime": _flag,
     "safety.notifications": _flag,
     "app.open_with_jarvis": _flag,      # open the app whenever Jarvis starts
-    "app.pet": _flag,                   # the golden orb on your desktop
+    "app.pet": _flag,                   # Jarvis as a small sphere on your desktop
+    "look.colour": look.colour,         # Jarvis's colour: "#RRGGBB"
+    "look.follow": look.follows,        # "one": always that. "mood": also how its answers feel. "day": the time of day
     "camera.greet": _flag,
     "camera.lock_when_away": _flag,
     "camera.lock_after_s": _number(20, 600),
@@ -155,7 +158,7 @@ class Settings:
         return {"user_name": get("assistant.user_name", ""), "mail_ids": get("mail.ids", ""), "follow_up_seconds": get("assistant.follow_up_seconds", 5),
                 "wake_threshold": get("wake_word.threshold", 0.5), "speed": get("tts.length_scale", 1.0),
                 "chime": get("audio.chime", True), "notifications": get("safety.notifications", True),
-                "open_with_jarvis": get("app.open_with_jarvis", False), "pet": get("app.pet", False), "lock_after_s": get("camera.lock_after_s", 60),
+                "open_with_jarvis": get("app.open_with_jarvis", False), "pet": get("app.pet", False), "colour": get("look.colour", look.GOLD), "colour_follows": get("look.follow", "one"), "lock_after_s": get("camera.lock_after_s", 60),
                 "voice_en": get("tts.voices.en.name", ""), "voice_hi": get("tts.voices.hi.name", ""), "voices": voices(),
                 "kill_switch": get("safety.kill_switch_hotkey", ""), "answer_timeout_s": get("safety.answer_timeout_s", 10)}
 

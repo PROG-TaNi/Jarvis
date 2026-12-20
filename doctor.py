@@ -77,7 +77,7 @@ def check_app() -> None:
 
     from core.paths import DATA, ROOT
 
-    missing = [p for p in ["ui/app/qml/Main.qml", "ui/assets/jarvis.ico", "ui/assets/tray-ready.ico", "ui/assets/orb/shell.png",
+    missing = [p for p in ["ui/app/qml/Main.qml", "ui/assets/jarvis.ico", "ui/assets/tray-ready.ico", "ui/app/holo.py",
                            "ui/assets/hud/ring-ticks.png", "ui/assets/hud/backdrop.png"] if not (ROOT / p).exists()]
     report(FAIL if missing else OK, f"the app's files are missing: {', '.join(missing)} (pictures: scripts\\make_art.py)"
            if missing else "the app's screens and pictures are there")

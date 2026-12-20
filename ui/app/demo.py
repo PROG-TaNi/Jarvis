@@ -65,7 +65,7 @@ def snapshot(*, asking: bool = False, state: str = "speaking") -> dict:
              {"key": "gemini:gemini-3.5-flash-lite", "provider": "gemini", "model": "gemini-3.5-flash-lite", "used": 0, "limit": None, "has_key": False, "resting_s": 0, "why": ""},
              {"key": "openrouter:free", "provider": "openrouter", "model": "deepseek-chat:free", "used": 0, "limit": 50, "has_key": False, "resting_s": 0, "why": ""}]
     settings = {"user_name": "", "follow_up_seconds": 5, "wake_threshold": 0.5, "speed": 1.05, "chime": True, "notifications": True,
-                "open_with_jarvis": False, "lock_after_s": 60, "voice_en": "en_GB-jenny_dioco-medium", "voice_hi": "hi_IN-priyamvada-medium", "voices": voices(),
+                "open_with_jarvis": False, "colour": "#FF961E", "colour_follows": "one", "lock_after_s": 60, "voice_en": "en_GB-jenny_dioco-medium", "voice_hi": "hi_IN-priyamvada-medium", "voices": voices(),
                 "kill_switch": "ctrl+alt+j", "answer_timeout_s": 10}
     return {"type": "snapshot", "status": {"state": state, "text": STATES.get(state, ""), "level": 0.4},
             "chat": [{"id": f"c{n}", "who": w, "text": t, "at": now - ago, "meta": meta} for n, (w, t, ago, meta) in enumerate(chat)],

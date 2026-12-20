@@ -16,9 +16,10 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtNetwork import QAbstractSocket, QTcpSocket
 
+from core import look
 from core.paths import DATA, LOGS, ROOT
 from ui.app.models import ItemModel
 
@@ -52,9 +53,11 @@ class Bridge(QObject):
     watchingChanged = Signal()
     cameraChanged = Signal()
     frameChanged = Signal()       # a new picture from the camera, up to ten a second while you look at them
+    tintChanged = Signal()        # Jarvis's colour
     toast = Signal(str)
     showRequested = Signal()
     hideRequested = Signal()
+    renew = Signal()              # Jarvis was started again and this program's own files are newer than it: time for a new one
 
     def __init__(self, *, demo: bool = False, start_jarvis: bool = True, name: str = "jarvis-app", parent=None):
         super().__init__(parent)
@@ -81,6 +84,13 @@ class Bridge(QObject):
         self._waking = False         # the app started Jarvis and is waiting for it
         self._said_bye = False       # Jarvis was closed on purpose: don't start it again by itself
         self._demo, self._name = demo, name
+        self._feeling, self._tint = "calm", look.GOLD
+        self._calm_down = QTimer(self, interval=7000, singleShot=True, timeout=lambda: self._feel("calm"))
+        self._daylight = QTimer(self, interval=30000, timeout=self._retint)
+        self._daylight.start()
+        if not demo:
+            self._settings = _saved_look()   # until Jarvis says
+            self._retint()
         self._buffer = b""
         self._socket = QTcpSocket(self)
         self._socket.connected.connect(self._on_connected)
@@ -91,6 +101,7 @@ class Bridge(QObject):
         self._started_at = 0.0
         self._outdated = False       # Jarvis or its keys have changed since it was started
         self._restarting = False
+        self._born, self._jarvis = time.time(), 0    # when this window was made, and the Jarvis it knows
         self._check = QTimer(self, interval=5000, timeout=self._look_for_changes)
         self._restart = QTimer(self, interval=250, timeout=self._restart_step)
         self._watching = False       # the window is on screen: worth drawing the voice
@@ -165,6 +176,7 @@ class Bridge(QObject):
             self._question = m.get("question")
             self._apply_settings(m.get("settings") or {})
             self._health, self._info = m.get("health") or {}, m.get("info") or {}
+            self._is_it_the_same_jarvis()
             self._set_camera(m.get("camera") or {})
             self.connectedChanged.emit()
             self._look_for_changes()
@@ -177,6 +189,8 @@ class Bridge(QObject):
             return self._set_frame(m)
         elif kind == "chat":
             self.chat.upsert(_with_time(m["item"]))
+            if m["item"].get("who") in ("you", "jarvis"):
+                self._feel(look.mood_of(m["item"].get("text", "")) if m["item"]["who"] == "jarvis" else "calm")
         elif kind == "chat_cleared":
             self.chat.reset([])
         elif kind == "task":
@@ -207,7 +221,54 @@ class Bridge(QObject):
             self._said_bye = True
         elif kind in ("error", "toast"):
             self.toast.emit(str(m.get("text", "Something went wrong.")))
+        self._retint()
         self.changed.emit()
+
+    # --- its colour -----------------------------------------------------------------------------------
+
+    def _feel(self, mood: str) -> None:
+        """How its latest answer feels. It lasts until some seconds after it has stopped talking."""
+        self._feeling = mood
+        if mood != "calm":
+            self._calm_down.start()
+        self._retint()
+
+    def _retint(self) -> None:
+        mode, tint = self._settings.get("colour_follows", "one"), self._settings.get("colour") or look.GOLD
+        if mode == "day":
+            now = datetime.now()
+            tint = look.of_the_day(now.hour + now.minute / 60)
+        elif mode == "mood" and self._feeling in look.MOODS:
+            tint = look.MOODS[self._feeling][1]
+        if tint != self._tint:
+            self._tint = tint
+            self.tintChanged.emit()
+
+    @Property(QColor, notify=tintChanged)
+    def tint(self) -> QColor:
+        return QColor(self._tint)
+
+    @Property(str, notify=tintChanged)
+    def feeling(self) -> str:
+        return self._feeling
+
+    @Property("QVariantList", constant=True)
+    def colours(self) -> list:
+        return [{"name": name, "colour": c} for name, c, _ in look.PRESETS.values()]
+
+    @Property("QVariantList", constant=True)
+    def moods(self) -> list:
+        return [{"key": key, "name": name, "colour": c} for key, (name, c) in look.MOODS.items()]
+
+    @Property("QVariantList", constant=True)
+    def dayColours(self) -> list:
+        return [look.of_the_day(h / 2) for h in range(48)]
+
+    @Slot(str)
+    def tryColour(self, colour: str) -> None:
+        """While you move the slider: only here, and not saved yet."""
+        self._settings = self._settings | {"colour": look.colour(colour)}
+        self._retint()
 
     def _set_notebook(self, items: list[dict]) -> None:
         self.facts.refresh([i for i in items if i.get("about")])
@@ -227,11 +288,19 @@ class Bridge(QObject):
             for t in items:
                 self.timers.upsert(t)
 
+    def _is_it_the_same_jarvis(self) -> None:
+        pid = int(self._info.get("pid") or 0)
+        if self._jarvis and pid and pid != self._jarvis and self._born < _screens_changed_at() <= time.time():
+            self.renew.emit()
+        self._jarvis = pid or self._jarvis
+
     def _set_status(self, s: dict) -> None:
         state, text, level = str(s.get("state", "idle")), str(s.get("text", "")), float(s.get("level") or 0)
         moved = (state, text) != (self._state, self._state_text)
         self._state, self._state_text, self._level = state, text, level
         self.levelChanged.emit()
+        if state == "speaking" and self._calm_down.isActive():
+            self._calm_down.start()
         if moved:
             self.changed.emit()
 
@@ -426,10 +495,11 @@ class Bridge(QObject):
         if self._send({"cmd": "set", "key": key, "value": value}):
             short = {"tts.length_scale": "speed", "wake_word.threshold": "wake_threshold", "assistant.follow_up_seconds": "follow_up_seconds",
                      "audio.chime": "chime", "safety.notifications": "notifications", "assistant.user_name": "user_name", "mail.ids": "mail_ids",
-                     "app.open_with_jarvis": "open_with_jarvis", "app.pet": "pet", "tts.voices.en": "voice_en", "tts.voices.hi": "voice_hi",
+                     "app.open_with_jarvis": "open_with_jarvis", "app.pet": "pet", "look.colour": "colour", "look.follow": "colour_follows", "tts.voices.en": "voice_en", "tts.voices.hi": "voice_hi",
                      "camera.lock_after_s": "lock_after_s"}.get(key)
             if short:
                 self._settings = self._settings | {short: value}
+                self._retint()
                 self.changed.emit()
 
     @Slot(str, bool)
@@ -602,6 +672,15 @@ class Bridge(QObject):
         self.changed.emit()
 
 
+def _saved_look() -> dict:
+    """The colour from the last time, so the window doesn't turn from gold to blue while it's still connecting."""
+    try:
+        saved = json.loads((DATA / "settings.json").read_text(encoding="utf-8"))
+        return {"colour": look.colour(saved.get("look.colour", look.GOLD)), "colour_follows": look.follows(saved.get("look.follow", "one"))}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def _timers(items) -> list[dict]:
     return [t | {"remaining": t.get("left", 0)} for t in items if isinstance(t, dict)]
 
@@ -657,6 +736,12 @@ def _changed_at() -> float:
         except OSError:
             pass
     return max(times)
+
+
+def _screens_changed_at() -> float:
+    """When the files of the window and the pet were last changed."""
+    files = [ROOT / "app.pyw", ROOT / "pet.pyw", *(ROOT / "core").glob("*.py"), *(ROOT / "ui").glob("*.py"), *(ROOT / "ui" / "app").rglob("*.py"), *(ROOT / "ui" / "app").rglob("*.qml")]
+    return max((f.stat().st_mtime for f in files if f.exists()), default=0.0)
 
 
 def _started(pid: int) -> float:

@@ -31,7 +31,7 @@ GROUPS = {
 # Words that suggest a group, in English, Hinglish and Hindi.
 _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) for name, pattern in {
     "apps": r"""\b(open|launch|start|run|close|quit|exit|switch|go\ to|visit|show|bring|play|watch|window|tab|apps?|program|website|site|browser
-        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|pet|orb|folder|khol|band\ kar|chalu|chala|dikha)|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
+        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|pet|orb|your\ colou?r|folder|khol|band\ kar|chalu|chala|dikha)|\brang\b|रंग|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
     "files": r"""\b(files?|folders?|documents?|docs?|pdfs?|word|excel|spreadsheets?|sheets?|presentations?|slides?|ppt|notes?|lists?|resume|cv|reports?|essays?
         |letters?|applications?|assignments?|photos?|pictures?|images?|videos?|downloads?|downloaded|read|summar\w*|find|search|where|locate|edit|change|fix|typos?|correct|add
         |write|save|create|make|draft|undo|lease|contracts?|agreements?|invoices?|bills?|rename|replace|translate|likh\w*|padh\w*|dhoo?ndh?\w*|bana\w*|bada?l\w*|jod\w*|attach\w*)\b

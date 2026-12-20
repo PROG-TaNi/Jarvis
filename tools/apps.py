@@ -285,13 +285,33 @@ def jarvis_app(ctx, show: bool = True) -> Result:
     return Result(("Here it is.", "यह रहा।") if show else ("Closed it.", "बंद कर दिया।"))
 
 
-@tool("Show or hide Jarvis's desktop pet, the golden orb that floats on the screen.", final=True, wanted=r"pet|orb|पेट|ऑर्ब", show="false = hide it",
+@tool("Show or hide Jarvis's desktop pet, the glowing sphere that floats on the screen.", final=True, wanted=r"pet|orb|पेट|ऑर्ब", show="false = hide it",
       ask=lambda args: ("Show my desktop pet?", "डेस्कटॉप पेट दिखाऊँ?") if args.get("show", True) else ("Hide my desktop pet?", "डेस्कटॉप पेट छुपाऊँ?"))
 def desktop_pet(ctx, show: bool = True) -> Result:
     if ctx.settings is None:
         raise Problem("my desktop pet only works in voice mode", "डेस्कटॉप पेट सिर्फ़ आवाज़ वाले मोड में चलता है")
     ctx.settings.change("app.pet", show)
     return Result(("Here I am. Put me wherever you like.", "लो, आ गए। जहाँ चाहो वहाँ रख दो।") if show else ("Okay, I'm out of the way.", "ठीक है, हट गए।"))
+
+
+@tool("Change Jarvis's own colour: to one colour, or so that it follows the mood of its answers or the time of day.", final=True, wanted=r"colou?r|rang|रंग|कलर", colour="a name or #RRGGBB",
+      ask=lambda args: ("Change my colour?", "अपना रंग बदलूँ?"))
+def jarvis_colour(ctx, colour: str = "", follow: Literal["", "mood", "day"] = "") -> Result:
+    from core import look
+
+    if ctx.settings is None:
+        raise Problem("my colour only changes in voice mode", "मेरा रंग सिर्फ़ आवाज़ वाले मोड में बदलता है")
+    if colour:
+        try:
+            ctx.settings.change("look.colour", look.colour(colour))
+        except ValueError:
+            raise Problem("I don't know that colour. You can choose any colour in my app, under Settings", "यह रंग मुझे नहीं पता। ऐप की सेटिंग्स में कोई भी रंग चुन सकते हो") from None
+        ctx.settings.change("look.follow", follow or "one")
+        return Result(("How do I look?", "कैसा लग रहा है?"))
+    if not follow:
+        raise Problem("which colour would you like?", "कौन सा रंग?")
+    ctx.settings.change("look.follow", follow)
+    return Result(("From now on my colour shows my mood.", "अब मेरा रंग मेरा मूड दिखाएगा।") if follow == "mood" else ("From now on I'm gold in the morning and blue at night.", "अब सुबह सुनहरा और रात को नीला।"))
 
 
 @tool("List the open windows.", acts=False)

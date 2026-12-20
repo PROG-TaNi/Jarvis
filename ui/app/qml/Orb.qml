@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import Jarvis 1.0
 
-// Jarvis: a gold holographic orb inside cyan rings. The layers are still pictures that only turn,
-// which costs the graphics chip next to nothing. Click it to talk.
+// Jarvis: the holographic sphere (ui/app/sphere.py) inside cyan rings. Click it to talk.
 Item {
     id: orb
     property var app
@@ -21,6 +21,7 @@ Item {
         enabled: orb.visible
         function onTick(dt) {
             orb.spin += dt * orb.pace
+            sphere.turn(dt * orb.pace)
             orb.glow += (orb.level - orb.glow) * Math.min(1, dt * 9)
         }
     }
@@ -70,46 +71,30 @@ Item {
                         radius: width / 2
                         height: 2 + stage.width * 0.05 * (orb.lv[index] || 0)
                         x: parent.width / 2 - width / 2
-                        y: parent.height / 2 - stage.width * 0.352 - height
-                        color: Theme.goldHi
+                        y: parent.height / 2 - stage.width * 0.40 - height
+                        color: Qt.lighter(bridge.tint, 1.25)
                         opacity: 0.85
                     }
                 }
             }
         }
 
-        Item {
+        HoloSphere {
             id: sphere
             anchors.centerIn: parent
-            width: stage.width * 0.86; height: width
-            scale: 1 + 0.012 * Math.sin(orb.spin * 0.9) + orb.glow * 0.07 + (touch.containsMouse ? 0.015 : 0)
-            opacity: orb.mood === "asleep" ? 0.32 : orb.mood === "paused" ? 0.5 : 1
+            width: Math.round(stage.width * 0.84); height: width
+            opacity: orb.mood === "asleep" ? 0.35 : orb.mood === "paused" ? 0.55 : 1
+            colour: bridge.tint
+            level: orb.glow
+            core: (orb.mood === "asleep" ? 0.3 : 1) + (touch.containsMouse ? 0.2 : 0)
             Behavior on opacity { NumberAnimation { duration: 700 } }
-
-            Image {
-                anchors.centerIn: parent
-                width: parent.width * 1.3; height: width
-                source: Theme.asset("orb/glow.png")
-                smooth: true
-                opacity: 0.5 + orb.glow * 0.5 + (touch.containsMouse ? 0.15 : 0)
-            }
-            Image { anchors.fill: parent; source: Theme.asset("orb/shell.png"); rotation: orb.spin * 5; mipmap: true; smooth: true }
-            Image { anchors.fill: parent; source: Theme.asset("orb/inner.png"); rotation: -orb.spin * 8; mipmap: true; smooth: true; opacity: 0.9 }
-            Image { anchors.fill: parent; source: Theme.asset("orb/arcs.png"); rotation: 40 + orb.spin * 2.5; mipmap: true; smooth: true }
-            Image { anchors.fill: parent; source: Theme.asset("orb/swirl.png"); rotation: orb.spin * 16; mipmap: true; smooth: true }
-            Image {
-                anchors.centerIn: parent
-                width: parent.width * (0.46 + orb.glow * 0.14); height: width
-                source: Theme.asset("orb/core.png")
-                smooth: true
-                opacity: 0.75 + orb.glow * 0.25
-            }
+            Behavior on colour { ColorAnimation { duration: 900 } }
         }
 
         MouseArea {
             id: touch
             anchors.centerIn: parent
-            width: sphere.width * 0.75; height: width
+            width: sphere.width * 0.8; height: width
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: bridge.connected ? bridge.talk() : bridge.wake()

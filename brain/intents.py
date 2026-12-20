@@ -9,6 +9,7 @@ import re
 from typing import Callable
 
 from stt.phrases import normalise
+from core import look
 from tools import apps
 from tools.base import Call, Problem, nfc
 from tools.names import SURE, best
@@ -247,6 +248,19 @@ _rule(Call("jarvis_app", {"show": False}), f"(?:close|hide|minimi[sz]e) (?:your|
 _PET = "(?:(?:your|desktop|jarvis|jarviss|jarvis s|golden) )*(?:pet|orb|पेट|ऑर्ब)"
 _rule(Call("desktop_pet", {"show": True}), f"(?:show|open|start|bring back|bring out|turn on|switch on|enable|display)(?: me)? <THE>{_PET}", f"(?:turn|switch) <THE>{_PET} on", f"{_PET}(?: ko| को)? (?:dikhao|dikha do|chalu <DO>|on <DO>|<KHOL>|दिखाओ|दिखा दो|चालू <DO>|ऑन <DO>)")
 _rule(Call("desktop_pet", {"show": False}), f"(?:hide|close|stop|remove|turn off|switch off|disable|put away) <THE>{_PET}", f"(?:turn|switch) <THE>{_PET} off", f"{_PET}(?: ko| को)? (?:hatao|hata do|chhupao|band <DO>|off <DO>|<BAND>|हटाओ|हटा दो|छुपाओ|ऑफ़ <DO>)")
+
+_HUE = "(?P<hue>" + "|".join(sorted(look.WORDS, key=len, reverse=True)) + ")"
+_YOURS = "(?:your|jarvis|jarviss|jarvis s|<THE>pets?|the orbs?|the spheres?)"
+
+
+def _colour(m, ctx) -> Call:
+    return Call("jarvis_colour", {"colour": look.WORDS[m["hue"]]})
+
+
+_rule(_colour, f"(?:change|set|turn|make|switch) {_YOURS} colou?r (?:to|into)?(?: the)? ?{_HUE}(?: colou?r)?", f"(?:be|become|turn|go) {_HUE}", f"(?:make|turn) (?:yourself|<THE>{_PET}|the sphere) {_HUE}",
+      f"(?:apna|अपना|jarvis ka|जार्विस का) (?:colou?r|rang|रंग|कलर) {_HUE} (?:<DO>|rakho|रखो)", f"{_HUE} (?:ho jao|ban jao|हो जाओ|बन जाओ)")
+_rule(Call("jarvis_colour", {"follow": "day"}), f"(?:change|set|match|switch) {_YOURS} colou?r (?:with|to|by|as per|according to|depending on) (?:the )?(?:time of (?:the )?day|time|day)")
+_rule(Call("jarvis_colour", {"follow": "mood"}), f"(?:change|set|match|switch) {_YOURS} colou?r (?:with|to|by|as per|according to|depending on) (?:your |the |its )?(?:mood|emotions?|feelings?)")
 
 # --- apps and windows ---
 
