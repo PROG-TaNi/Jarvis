@@ -255,3 +255,37 @@ def test_keeper_reports_a_missing_mic():
             raise RuntimeError("no usable microphone")
     with pytest.raises(RuntimeError, match="no usable microphone"):
         devices.AudioKeeper(Broken()).open()
+
+
+def test_the_taskbar_button_is_jarvis_and_not_python(caplog):
+    import ctypes
+
+    import win32con
+    import win32gui
+    from win32com.propsys import propsys, pscon
+
+    from ui.app import winfx
+    from ui.launch import APP_ID, ICON
+    kind = win32gui.WNDCLASS()
+    kind.lpszClassName, kind.hIcon, kind.lpfnWndProc = "JarvisIconTest", win32gui.LoadIcon(0, win32con.IDI_APPLICATION), {}
+    win32gui.RegisterClass(kind)
+    window = win32gui.CreateWindow("JarvisIconTest", "test", 0, 0, 0, 10, 10, 0, 0, 0, None)     # never shown
+    try:
+        blank = win32gui.GetClassLong(window, win32con.GCL_HICON)
+        winfx.taskbar_button(window, APP_ID, "Jarvis", ICON, "jarvis.exe")
+        assert win32gui.GetClassLong(window, win32con.GCL_HICON) not in (0, blank)
+        assert ctypes.windll.user32.GetClassLongPtrW(ctypes.c_void_p(window), win32con.GCL_HICONSM)
+        store = propsys.SHGetPropertyStoreForWindow(window, propsys.IID_IPropertyStore)
+        assert store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() == APP_ID
+        assert store.GetValue(pscon.PKEY_AppUserModel_RelaunchIconResource).GetValue().endswith("jarvis.ico,0") and not caplog.records
+    finally:
+        win32gui.DestroyWindow(window)
+
+
+def test_the_start_menu_entry_belongs_to_the_window(tmp_path):
+    from win32com.propsys import propsys, pscon
+
+    from ui import launch
+    link = launch._make(tmp_path / "Jarvis.lnk", "app.pyw", about="a test", app_id=launch.APP_ID)
+    store = propsys.SHGetPropertyStoreFromParsingName(str(link), None, 0, propsys.IID_IPropertyStore)
+    assert store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() == launch.APP_ID

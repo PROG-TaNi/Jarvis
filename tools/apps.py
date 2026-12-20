@@ -144,6 +144,10 @@ def _open_check(ctx, name: str, new_window: bool = False) -> Check | None:
       name="e.g. Notepad, Downloads, youtube.com, or a path from find_files", new_window="true for a second window of an app that's already open")
 def open_anything(ctx, name: str, new_window: bool = False) -> Result:
     t = _resolve(ctx, name)
+    if t.kind == "website" and ctx.private_in == ctx.turn:
+        from tools.browser import NOT_HERE
+
+        return Result(data=NOT_HERE)
     if t.app:
         mine = [] if new_window else windows_of(ctx, t.app.name, t.app)
         if mine:
@@ -283,6 +287,16 @@ def jarvis_app(ctx, show: bool = True) -> Result:
         raise Problem("my app only works in voice mode", "मेरा ऐप सिर्फ़ आवाज़ वाले मोड में चलता है")
     ctx.show_app(show)
     return Result(("Here it is.", "यह रहा।") if show else ("Closed it.", "बंद कर दिया।"))
+
+
+@tool("How often Jarvis says something of its own accord: reminders to rest, ideas, suggestions.", final=True, wanted=r"suggest|recommend|idea|remind|talk|speak|quiet|disturb|bother|interrupt|chat|सुझाव|बोल|बात|टोक",
+      ask=lambda args: ("Change how often I speak up by myself?", "मैं ख़ुद से कितनी बार बोलूँ, यह बदल दूँ?"))
+def speak_up(ctx, how_often: Literal["never", "sometimes", "often"]) -> Result:
+    if ctx.settings is None:
+        raise Problem("that only works in voice mode", "यह सिर्फ़ आवाज़ वाले मोड में होता है")
+    ctx.settings.change("friend.speaks_up", how_often)
+    return Result({"never": ("Okay, I'll only speak when you ask me something.", "ठीक है, अब जब तुम कुछ पूछोगे, तभी बात होगी।"), "sometimes": ("Okay, I'll say something now and then.", "ठीक है, कभी-कभी कुछ कहने आ जाएँगे।"),
+                   "often": ("Gladly. You'll hear from me more often.", "ख़ुशी से। अब और बातें होंगी।")}[how_often])
 
 
 @tool("Show or hide Jarvis's desktop pet, the glowing sphere that floats on the screen.", final=True, wanted=r"pet|orb|पेट|ऑर्ब", show="false = hide it",

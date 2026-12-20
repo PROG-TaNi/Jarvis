@@ -27,6 +27,7 @@ from stt.transcriber import CannotHear
 from tools import win
 from tools.base import Both, Call
 from tools.context import Context
+from tts import feeling
 from tts.text import SentenceStream, language_of
 from ui.notify import NoNotifier
 
@@ -95,7 +96,7 @@ class Console:
     def you(self, text: str) -> None:
         self._print(f"\n   You: {text}")
 
-    def jarvis(self, text: str) -> None:
+    def jarvis(self, text: str, feels: str = "") -> None:
         self._print(f"{self._gap}{text}" if self._answering else f"Jarvis: {text}", end="")
         self._answering, self._gap = True, "" if text.endswith("—") else " "
 
@@ -409,14 +410,19 @@ class Assistant:
         self._spoke = False
         sentences, reply, outcome, model = SentenceStream(), "", "answered", None
         undecided = uncertain   # was that meant for Jarvis?
+        named = ""   # how the AI says it feels, like "[caring]"; without that, the words themselves tell
         self._brain.answered_by = None
 
         def speak(pieces: list[str]) -> None:
+            nonlocal named
             for piece in pieces:
-                if piece := piece.replace(SILENT, "").strip():
+                piece, tag = feeling.take_tag(piece.replace(SILENT, ""))
+                named = tag or named
+                if piece := piece.strip():
                     self._spoke = True
-                    self._speech.say(piece)
-                    self._console.jarvis(piece)
+                    feels = feeling.of(piece, named)
+                    self._speech.say(piece, feels)
+                    self._console.jarvis(piece, feels)
 
         try:
             try:
@@ -459,13 +465,13 @@ class Assistant:
             self._speech.say(words[self._language == "hi"])
             self._console.jarvis(words[self._language == "hi"])
 
-    async def _tell(self, words: Both, chime: bool = False) -> None:
+    async def _tell(self, words: Both, chime: bool = False, feels: str = "") -> None:
         """Say a ready-made line, outside of an answer."""
         speech = self._begin_speech()
         if chime:
             self._mouth.chime()
-        speech.say(words[self._language == "hi"])
-        self._console.jarvis(words[self._language == "hi"])
+        speech.say(words[self._language == "hi"], feels)
+        self._console.jarvis(words[self._language == "hi"], feels)
         self._console.end_answer()
         await speech.finished()
 
@@ -487,7 +493,7 @@ class Assistant:
         log.info("answered by %s: %s", model.key if model else "Jarvis itself", timing)
         log_action("answered", model=model.key if model else None, **({"seconds": round(timing.total, 2)} if timing.total else {}))
         if self._cfg.get("privacy.log_transcripts", False):
-            log.info("you: %s | jarvis: %s", text, reply)
+            log.info("you: %s | jarvis: %s", text, feeling.take_tag(reply)[0])
 
     # --- asking before doing something ------------------------------------------------
 
@@ -518,8 +524,8 @@ class Assistant:
         self._question = asyncio.get_running_loop().create_future()
         if self._speech.stopped:
             self._begin_speech()
-        self._speech.say(question)
-        self._console.jarvis(question)
+        self._speech.say(question, "calm")
+        self._console.jarvis(question, "calm")
         self._console.note("say yes or no")
         await asyncio.wait([self._question, talking := asyncio.ensure_future(self._speech.finished())], return_when=asyncio.FIRST_COMPLETED)
         talking.cancel()
@@ -577,18 +583,37 @@ class Assistant:
         self._in_background(self._say_unasked(words))
         return True
 
+    def chat_up(self, words: Both, feels: str = "") -> bool:
+        """Start a conversation, as a friend would, and listen for what you say to it. Left out if it's a bad moment. Returns whether it's said."""
+        if self._busy or self._asking or self.context.dictating or self._unasked.locked():
+            return False
+        self._in_background(self._chat_up(words, feels))
+        return True
+
+    @property
+    def speaks_hindi(self) -> bool:
+        return self._language == "hi"
+
+    async def _chat_up(self, words: Both, feels: str) -> None:
+        await self._say_unasked(words, feels=feels)
+        self.chat.jarvis_added(words[self.speaks_hindi])
+        if self.ears and self._follow_up_s > 0 and not self._busy:
+            if self._booster:
+                self._booster.on()
+            self.ears.listen(max(self._follow_up_s, self._answer_s) if self.chat.ended_with_a_question else self._follow_up_s, "follow_up", delay_s=_ECHO_S)
+
     async def _announce(self, words: Both) -> None:
         self._notifier.show(words[self._language == "hi"])
         await self._say_unasked(words, chime=True)
         self.chat.jarvis_added(words[self._language == "hi"])   # so "tell me more about that" makes sense
 
-    async def _say_unasked(self, words: Both, chime: bool = False) -> None:
+    async def _say_unasked(self, words: Both, chime: bool = False, feels: str = "") -> None:
         async with self._unasked:
             while self._busy:
                 await asyncio.sleep(0.2)
             if self._booster:
                 self._booster.on()
-            await self._tell(words, chime)
+            await self._tell(words, chime, feels)
             if self._booster and self.ears and not self._busy:
                 self._booster.off()
 

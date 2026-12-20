@@ -73,7 +73,7 @@ def test_saved_settings_are_applied_at_start_and_bad_ones_skipped(mine, cfg, tmp
 
 def test_what_the_app_is_shown(mine, tmp_path):
     shown = Settings(mine, tmp_path / "settings.json").public()
-    assert set(shown) == {"user_name", "mail_ids", "follow_up_seconds", "wake_threshold", "speed", "chime", "notifications",
+    assert set(shown) == {"user_name", "mail_ids", "mail_from", "feelings", "friendly", "follow_up_seconds", "wake_threshold", "speed", "chime", "notifications",
                           "open_with_jarvis", "pet", "colour", "colour_follows", "lock_after_s", "voice_en", "voice_hi", "voices", "kill_switch", "answer_timeout_s"}
     assert all({"name", "label", "language", "file", "gender"} <= set(v) for v in shown["voices"])
     assert {v["language"] for v in shown["voices"]} <= {"en", "hi"}

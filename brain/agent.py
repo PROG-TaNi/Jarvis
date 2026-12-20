@@ -13,7 +13,9 @@ from typing import AsyncIterator
 from brain import intents, toolbox
 from brain.persona import SILENT, situation, system_prompt
 from brain.router import BrainDown
+from core.friend import Suggestions
 from tools.base import TOOLS, Call, Result
+from tts.feeling import untag
 
 log = logging.getLogger("jarvis.brain")
 
@@ -35,6 +37,7 @@ class Agent:
 
     def __init__(self, cfg, brain, gate, chat):
         self._cfg, self._brain, self._gate, self._chat = cfg, brain, gate, chat
+        self._ideas = Suggestions(cfg)
 
     async def reply(self, text: str, language: str = "en", uncertain: bool = False) -> AsyncIterator[str]:
         """Do what was asked, and yield the words to say. A line break ends a part that can be spoken on its own.
@@ -79,7 +82,7 @@ class Agent:
                     self._chat.jarvis_said(_line(r, hindi).strip())
                     return
         groups = toolbox.groups_for(text) | toolbox.groups_of(self._chat.tools_used_lately())
-        system, around = system_prompt(self._cfg, self._gate.context.notebook.contents()), situation(uncertain=uncertain, language=language)
+        system, around = system_prompt(self._cfg, self._gate.context.notebook.contents()), situation(uncertain=uncertain, language=language, idea=not uncertain and not first and self._ideas.now())
         did: list[Call] = list(first)
         told = ""   # ready-made lines that you have heard this turn
         for n in range(self.STEPS):
@@ -111,6 +114,9 @@ class Agent:
                 told = f"{told}{said}"
                 break
             yield "\n"
+            for call in calls:   # how it feels belongs into what it says, not into your mail
+                call.args = call.args and {k: untag(v) if isinstance(v, str) else v for k, v in call.args.items()}
+            said = said if untag(said) else ""
             step, fine, finished, asks = self._chat.used(calls, said), True, not said, False
             for call in calls:
                 if not fine:   # don't type into the wrong window because the right one didn't open
@@ -140,7 +146,7 @@ class Agent:
                 fine, finished, asks = r.ok, finished and bool(line), asks or r.asks
             if asks:   # the answer is yours, not the AI's
                 break
-            if fine and finished and len(did) >= toolbox.parts(text, did):
+            if fine and finished and toolbox.done(did) >= toolbox.parts(text, did):
                 break   # everything has been done and said, so there's no need to ask the AI again
         self._chat.jarvis_said(told.strip())
 

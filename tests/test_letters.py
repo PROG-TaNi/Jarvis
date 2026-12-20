@@ -84,7 +84,7 @@ async def test_addresses_are_never_made_up(world, pc, ctx):
     assert said == ["I don't have an address for Rohan, so tell me that too. Should it go from me@gmail.com, or from another mail ID?"]
     assert "to" not in opened(pc)[0]
     said = await world.say("from that one, and his address is rohan dot m at example dot com", [call("mail_from", mail_id="me@gmail.com", to="rohan.m@example.com")], [])
-    assert opened(pc)[-1]["to"] == "rohan.m@example.com" and world.asked == ['Send the mail, "Saturday", to rohan.m@example.com from me@gmail.com?'] and said == ["Sent."]
+    assert opened(pc)[-1]["to"] == "rohan.m@example.com" and world.asked == ['Send the mail, "Saturday", to rohan.m@example.com from me@gmail.com?'] and said == ["Sent. And I'll remember Rohan's mail ID."]
     ctx.mailbox.senders.add("boss@corp.example")   # an address from a mail you asked about is fine too
     await world.say("reply to my boss that I'm fine", [call("write_mail", to="boss@corp.example", subject="Re: You", body="All good.")])
     assert opened(pc)[-1]["to"] == "boss@corp.example"

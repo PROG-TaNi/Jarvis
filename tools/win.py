@@ -112,6 +112,12 @@ def locked() -> bool:
         _wtsapi32.WTSFreeMemory(session)
 
 
+def screen_is_taken() -> bool:
+    """Is something filling the whole screen: a film, a game or a presentation? Windows itself goes by this before it shows a notification."""
+    state = ctypes.c_int(0)
+    return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in (2, 3, 4)
+
+
 def use_real_pixels() -> None:
     """Without this, Windows reports scaled positions on high-resolution screens. Call once, at startup."""
     _user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
@@ -486,6 +492,7 @@ class Piece:
     role: str
     name: str
     element: object = None
+    password: bool = False
 
 
 def read_page(window: Window) -> tuple[str, list[Piece]]:
@@ -506,6 +513,79 @@ def read_page(window: Window) -> tuple[str, list[Piece]]:
     except Exception as e:  # noqa: BLE001  (the page is being rebuilt: look again in a moment)
         log.debug("could not read the page: %s", e)
         return "", []
+
+
+_PAGE_PARTS = {50005: "link", 50000: "button", 50031: "button", 50011: "button", 50019: "button", 50002: "button", 50013: "button", 50004: "box", 50003: "box"}
+
+
+def web_page(window: Window, longest: int = 20_000) -> tuple[str, list[Piece]]:
+    """(its text, its links, buttons and boxes) of the page that a browser shows."""
+    from comtypes.gen.UIAutomationClient import IUIAutomationTextPattern
+
+    try:
+        ui = _uia()
+        root, pages = ui.ElementFromHandle(window.hwnd), []
+        for _ in range(8):   # the browser only gets this ready once somebody asks
+            found = root.FindAll(4, ui.CreatePropertyCondition(30003, 50030))   # 50030: a document
+            pages = [found.GetElement(i) for i in range(found.Length)]
+            if pages:
+                break
+            time.sleep(0.25)
+        if not pages:
+            return "", []
+
+        def size(e) -> int:
+            box = e.CurrentBoundingRectangle
+            return max(0, box.right - box.left) * max(0, box.bottom - box.top)
+        page = max(pages, key=size)   # not the small one at the side, such as an assistant or the developer tools
+        way = page.GetCurrentPattern(10014)
+        text = way.QueryInterface(IUIAutomationTextPattern).DocumentRange.GetText(longest) if way else ""
+        wanted = ui.CreateCacheRequest()
+        for p in (30005, 30003, 30019):   # name, kind, "is it for a password?"
+            wanted.AddProperty(p)
+        wanted.AddPattern(10000)
+        either = ui.CreatePropertyCondition(30003, 50005)
+        for kind in list(_PAGE_PARTS)[1:]:
+            either = ui.CreateOrCondition(either, ui.CreatePropertyCondition(30003, kind))
+        found = page.FindAllBuildCache(4, either, wanted)
+        parts = [found.GetElement(i) for i in range(min(found.Length, 1500))]
+        return text or page.CurrentName or "", [Piece(_PAGE_PARTS[e.CachedControlType], e.CachedName or "", e, bool(e.CachedIsPassword)) for e in parts]
+    except Exception as e:  # noqa: BLE001
+        log.debug("could not read the web page: %s", e)
+        return "", []
+
+
+def tabs(window: Window) -> list[Piece]:
+    """The tabs of a browser window."""
+    try:
+        ui = _uia()
+        strip = ui.ElementFromHandle(window.hwnd).FindFirst(4, ui.CreatePropertyCondition(30003, 50018))   # the first one: its own, not one on the page
+        found = strip.FindAll(4, ui.CreatePropertyCondition(30003, 50019)) if strip else None
+        return [Piece("tab", found.GetElement(i).CurrentName or "", found.GetElement(i)) for i in range(found.Length)] if found else []
+    except Exception as e:  # noqa: BLE001
+        log.debug("could not read the tabs: %s", e)
+        return []
+
+
+def pick(tab: Piece) -> None:
+    """Go to a tab that tabs() found."""
+    from comtypes.gen.UIAutomationClient import IUIAutomationSelectionItemPattern
+
+    check_halt()
+    tab.element.GetCurrentPattern(10010).QueryInterface(IUIAutomationSelectionItemPattern).Select()
+
+
+def into(window: Window, box: Piece) -> bool:
+    """Put the cursor into a box of a page. Returns whether it's there, so nothing is typed into another one."""
+    if not focus(window):
+        return False
+    box.element.SetFocus()
+    end = time.monotonic() + 1.5
+    while time.monotonic() < end:
+        if (e := focused_element()) and e.name == box.name and not e.password and _user32.GetForegroundWindow() == window.hwnd:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def push(piece: Piece) -> None:
@@ -646,17 +726,18 @@ def browser_exe(name: str) -> str:
     return ""
 
 
-def open_with(exe: str, address: str) -> None:
-    """Open a web page in one particular browser. Unlike shell_open, this also takes very long links."""
+def open_with(exe: str, address: str = "", flags: tuple[str, ...] = ()) -> None:
+    """Open a web page in one particular browser. Unlike shell_open, this also takes very long links. `flags`: such as "--incognito"."""
     import subprocess
 
-    if not address.startswith("https://"):
-        raise ValueError("only https links")
+    if not address.startswith(("https://", "http://")) and (address or not flags):
+        raise ValueError("only web links")
     check_halt()
     _send([_key(0xE8), _key(0xE8, up=True)])   # as in shell_open
     _user32.AllowSetForegroundWindow(w.DWORD(-1))
     chromium = os.path.basename(exe).lower() != "firefox.exe"
-    subprocess.Popen([exe, *(["--single-argument"] if chromium else []), address], close_fds=True)   # no shell: the link stays one argument
+    link = [*(["--single-argument"] if chromium else []), address] if address else []
+    subprocess.Popen([exe, *flags, *link], close_fds=True)   # no shell: the link stays one argument
 
 
 def default_browser() -> str:

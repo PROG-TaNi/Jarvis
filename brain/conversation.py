@@ -23,6 +23,7 @@ class _Turn:
     said: str
     steps: list[Step] = field(default_factory=list)
     answer: str | None = None
+    before: str = ""      # what Jarvis had said of its own accord just before, if that's what began the conversation
 
     def size(self) -> int:
         return len(self.said) + len(self.answer or "") + sum(len(short) + 60 for s in self.steps for _, short in s.results.values())
@@ -37,6 +38,7 @@ class Conversation:
         self._turns: list[_Turn] = []
         self._last = clock()
         self._count = 0
+        self._opened = ""     # Jarvis began, and you haven't said anything yet
 
     @classmethod
     def from_config(cls, cfg) -> "Conversation":
@@ -46,8 +48,10 @@ class Conversation:
     def you_said(self, text: str) -> None:
         if self._clock() - self._last > self._reset_after:
             self._turns.clear()
+            self._opened = ""
         self._last = self._clock()
-        self._turns.append(_Turn(text))
+        self._turns.append(_Turn(text, before=self._opened))
+        self._opened = ""
         del self._turns[:-self._max_turns - 1]
         while len(self._turns) > 1 and sum(t.size() for t in self._turns) > self.MAX_CHARS:
             del self._turns[0]
@@ -72,14 +76,17 @@ class Conversation:
         self._last = self._clock()
         if self._turns:
             self._turns[-1].answer = f"{self._turns[-1].answer or ''}\n{text}".strip()
+        else:
+            self._opened = text
 
     @property
     def ended_with_a_question(self) -> bool:
-        return bool(self._turns and (self._turns[-1].answer or "").rstrip().endswith("?"))
+        return ((self._turns[-1].answer or "") if self._turns else self._opened).rstrip().endswith("?")
 
     def forget_everything(self) -> None:
         """Someone else may be talking from here on."""
         self._turns.clear()
+        self._opened = ""
 
     def forget_last(self) -> None:
         """The last thing heard wasn't meant for Jarvis."""
@@ -99,7 +106,8 @@ class Conversation:
         """`situation` is true right now only, such as the time, so it goes with the latest message."""
         out = [{"role": "system", "content": system}]
         for back, turn in zip(range(len(self._turns) - 1, -1, -1), self._turns):
-            out.append({"role": "user", "content": f"[{situation}]\n\n{turn.said}" if situation and not back else turn.said})
+            notes = [f'Just before this, you said to them of your own accord: "{turn.before}"'] * bool(turn.before) + [situation] * bool(situation and not back)
+            out.append({"role": "user", "content": f"[{' '.join(notes)}]\n\n{turn.said}" if notes else turn.said})
             # Without the tool calls, the AI would see itself answering "Opened Notepad." and learn to just say so.
             steps = turn.steps if back < self.STEPS_FOR_TURNS else []
             for step in steps:

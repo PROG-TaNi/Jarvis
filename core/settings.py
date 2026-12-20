@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core import look
+from core.friend import HOW_OFTEN
 from core.paths import MODELS, ROOT
 
 log = logging.getLogger("jarvis.settings")
@@ -46,8 +47,23 @@ def _flag(value: Any) -> bool:
     return bool(value)
 
 
+def _how_often(value: Any) -> str:
+    if value not in HOW_OFTEN:
+        raise ValueError(f"one of {', '.join(HOW_OFTEN)}")
+    return value
+
+
 def _addresses(value: Any) -> str:
     return ", ".join(dict.fromkeys(re.findall(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+", str(value), re.A)))[:400]
+
+
+def _mail_id(value: Any) -> str:
+    """One whole address, or "" for none."""
+    text = str(value or "").strip()
+    found = _addresses(text)
+    if text and (not found or "," in found):
+        raise ValueError("that isn't a whole mail ID, like name@example.com")
+    return found
 
 
 EDITABLE: dict[str, Callable[[Any], Any]] = {
@@ -58,6 +74,7 @@ EDITABLE: dict[str, Callable[[Any], Any]] = {
     "tts.length_scale": _number(0.8, 1.3),
     "audio.chime": _flag,
     "safety.notifications": _flag,
+    "mail.from": _mail_id,              # the mail ID your mails go from; "" = ask every time
     "app.open_with_jarvis": _flag,      # open the app whenever Jarvis starts
     "app.pet": _flag,                   # Jarvis as a small sphere on your desktop
     "look.colour": look.colour,         # Jarvis's colour: "#RRGGBB"
@@ -66,6 +83,8 @@ EDITABLE: dict[str, Callable[[Any], Any]] = {
     "camera.lock_when_away": _flag,
     "camera.lock_after_s": _number(20, 600),
     "camera.pause_media_when_away": _flag,
+    "friend.speaks_up": _how_often,     # how often Jarvis says something of its own accord
+    "tts.feelings": _number(0, 1.5),    # how clearly you hear in Jarvis's voice what it feels; 0 = not at all
     "tts.voices.en": str,               # a voice name; checked below
     "tts.voices.hi": str,
 }
@@ -155,8 +174,8 @@ class Settings:
     def public(self) -> dict:
         """What the app shows."""
         get = self.cfg.get
-        return {"user_name": get("assistant.user_name", ""), "mail_ids": get("mail.ids", ""), "follow_up_seconds": get("assistant.follow_up_seconds", 5),
-                "wake_threshold": get("wake_word.threshold", 0.5), "speed": get("tts.length_scale", 1.0),
+        return {"user_name": get("assistant.user_name", ""), "mail_ids": get("mail.ids", ""), "mail_from": get("mail.from", ""), "follow_up_seconds": get("assistant.follow_up_seconds", 5),
+                "wake_threshold": get("wake_word.threshold", 0.5), "speed": get("tts.length_scale", 1.0), "feelings": get("tts.feelings", 1.0), "friendly": get("friend.speaks_up", "sometimes"),
                 "chime": get("audio.chime", True), "notifications": get("safety.notifications", True),
                 "open_with_jarvis": get("app.open_with_jarvis", False), "pet": get("app.pet", False), "colour": get("look.colour", look.GOLD), "colour_follows": get("look.follow", "one"), "lock_after_s": get("camera.lock_after_s", 60),
                 "voice_en": get("tts.voices.en.name", ""), "voice_hi": get("tts.voices.hi.name", ""), "voices": voices(),

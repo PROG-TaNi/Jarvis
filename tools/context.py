@@ -28,6 +28,7 @@ class Context:
         from tools.library import Library
         from tools.mailbox import Mailbox
         from tools.notebook import Notebook
+        from tools.people import People
         from tools.timers import Timers
 
         self.cfg, self._data = cfg, data
@@ -38,6 +39,7 @@ class Context:
         self.library = Library(data / "documents.json")   # the documents Jarvis wrote or changed, for the app
         self.mail_ids = MailIds(cfg, data / "mail_ids.json")   # the addresses you send from
         self.notebook = Notebook(data / "notebook.json")  # what you asked Jarvis to remember, and facts about you
+        self.people = People(data / "people.json")        # who you write to, and their mail IDs
         self.draft = None                                 # the mail that is being written (tools/letters.py)
         self.mailbox = Mailbox(cfg)                       # your Gmail, read-only; connects when it's needed
         self.one_resume = asyncio.Lock()                  # they are made one after the other, to spare Word and the AI's free limits
@@ -51,6 +53,7 @@ class Context:
         self.said = ""            # what you said this turn
         self.turn = 0             # counts them
         self.sent_in = -1         # the turn in which a mail was sent last
+        self.private_in = -1      # the turn in which you asked for a private window: nothing of it may open in an ordinary one
         self.said_before: deque[str] = deque(maxlen=5)    # ... and in the turns before it
         self.outside = False      # has the AI read text from a file, page, window title ... this turn?
         self.private = False      # ... or your mail?

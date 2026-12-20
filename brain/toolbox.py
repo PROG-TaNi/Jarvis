@@ -9,14 +9,16 @@ import re
 import unicodedata
 from typing import Iterable
 
-from tools import apps, camera, files, hands, mail, music, notebook, recordings, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
+from tools import apps, browser, camera, files, hands, mail, music, notebook, people, recordings, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
 from tools.base import TOOLS, Call
 
 GROUPS = {
     "apps": "open or close apps, folders, files and websites; arrange windows",
+    "browser": "work the web browser: private windows, tabs, developer tools, history, zoom; read the open page, press links and buttons on it",
     "files": "find, read, write and change files; notes",
     "web": "look things up on the internet (news, prices, scores, any fact), web search, weather",
     "mail": "search and read the user's Gmail, write and send mails",
+    "people": "the user's list of people and their mail IDs: add, look up, delete",
     "notebook": "remember something for the user, or look up or forget what they told you about themselves",
     "music": "play a song, artist, album or playlist in Spotify",
     "system": "volume, brightness, media, Wi-Fi, battery and speed, screenshot, lock, sleep, shut down",
@@ -31,7 +33,9 @@ GROUPS = {
 # Words that suggest a group, in English, Hinglish and Hindi.
 _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) for name, pattern in {
     "apps": r"""\b(open|launch|start|run|close|quit|exit|switch|go\ to|visit|show|bring|play|watch|window|tab|apps?|program|website|site|browser
-        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|pet|orb|your\ colou?r|folder|khol|band\ kar|chalu|chala|dikha)|\brang\b|रंग|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
+        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|pet|orb|your\ colou?r|suggest(ing|ions?)|by\ yourself|folder|khol|band\ kar|chalu|chala|dikha)|\brang\b|रंग|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
+    "browser": r"""\b(browser|tabs?|incognito|private|inprivate|inspect\w*|dev(eloper)?\ ?(tools?|mode)|console|source\ code|history|bookmarks?|extensions?|chrome|brave|comet|edge|firefox|opera
+        |zoom|(web)?\ ?page|web\ ?site|click|press|button|link|reload|refresh|go\ (back|forward))\b|ब्राउज़र|ब्राउजर|टैब|इन्?कॉग|प्राइवेट|इंस्पेक्ट|हिस्ट्री|बुकमार्क|क्रोम|ब्रेव|कॉमेट|पेज|वेबसाइट|क्लिक|दबा|लिंक|बटन""",
     "files": r"""\b(files?|folders?|documents?|docs?|pdfs?|word|excel|spreadsheets?|sheets?|presentations?|slides?|ppt|notes?|lists?|resume|cv|reports?|essays?
         |letters?|applications?|assignments?|photos?|pictures?|images?|videos?|downloads?|downloaded|read|summar\w*|find|search|where|locate|edit|change|fix|typos?|correct|add
         |write|save|create|make|draft|undo|lease|contracts?|agreements?|invoices?|bills?|rename|replace|translate|likh\w*|padh\w*|dhoo?ndh?\w*|bana\w*|bada?l\w*|jod\w*|attach\w*)\b
@@ -48,6 +52,7 @@ _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) f
     "hands": r"""\b(type|typing|write|press|hit|keys?|shortcut|click|scroll|mouse|cursor|pointer|clipboard|copy|copied|paste|cut|select\w*|highlight\w*|dictat\w*|enter|save|reply
         |fill|likh\w*|daba\w*)\b|टाइप|लिख|दबा|क्लिक|स्क्रॉल|माउस|कॉपी|पेस्ट|सेलेक्ट|डिक्टेशन""",
     "mail": r"""\b(e-?\s?mails?|g?mails?|inbox|unread|otp|send|bhej\w*|attach\w*)\b|मेल|भेज|इनबॉक्स|ओटीपी|अटैच""",
+    "people": r"""\b((mail|e-?mail|gmail)\ ?(ids?|address(es)?)|contacts?|address\ book|[\w.+-]+@[\w-]+\.\w+|at\ the\ rate|gmail\ dot)\b|@|मेल\ ?(आई\ ?डी|पता|एड्रेस)|कॉन्टैक्ट|संपर्क""",
     "music": r"""\b(play|plays|playing|songs?|music|spotify|albums?|playlists?|singers?|listen\ to|gaa?n[ae]|baja\w*|suna\ ?do|sunao)\b|गाना|गाने|बजा|चलाओ|स्पॉ?टि|संगीत|म्यूज़िक|म्यूजिक""",
     "notebook": r"""\b(remember\w*|forget|forgot|notebook|about\ me|how\ old|(did|am|was)\ i|(my|i)\ (name|am|was|did|live|work|stud\w*|birthday|college)|my\ (age|birthday|name|college|degree)|yaad|bhool\w*|mera|meri|mere)\b|याद|भूल|नोटबुक|मेरा|मेरी|मेरे""",
     "timers": r"""\b(timers?|alarms?|remind\w*|minutes?|hours?|seconds?|wake\ me|countdown|(long|much\ time|time)\ (is\ )?left|yaad)\b|टाइमर|अलार्म|मिनट|घंट|सेकंड|याद""",
@@ -95,6 +100,11 @@ def schemas(groups: set[str]) -> list[dict]:
 
 _JOINTS = re.compile(r"\b(?:and|then|also|after|aur|phir|fir|plus)\b|और|फिर|उसके बाद|&|[,;.?!।]\s", re.I)
 _POLITE = re.compile(r"\b(?:please|ok|okay|hey|hi|jarvis|yeah|yes|thanks|thank you|now|so|well|yaar|zara)\b|प्लीज़|अच्छा|ज़रा|यार|जार्विस", re.I)
+
+
+def done(calls: Iterable[Call]) -> int:
+    """How many things these calls have done. Opening a browser with a search or a site in it is two."""
+    return sum(2 if c.name == "use_browser" and (c.args or {}).get("text") else 1 for c in calls)
 
 
 def parts(text: str, calls: Iterable[Call] = ()) -> int:

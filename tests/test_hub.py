@@ -324,7 +324,7 @@ async def test_the_state_shown_follows_what_jarvis_is_doing(hub):
 
 def test_the_snapshot_has_everything_the_app_draws_and_travels_as_json(hub):
     s = hub.snapshot()
-    assert set(s) == {"type", "status", "chat", "tasks", "question", "documents", "activity", "timers", "usage", "notebook", "health",
+    assert set(s) == {"type", "status", "chat", "tasks", "question", "documents", "activity", "timers", "usage", "notebook", "people", "health",
                       "settings", "info", "camera"}
     assert set(s["health"]) >= {"cpu", "ram_mb", "system_cpu", "system_ram", "free_ram_gb", "battery", "plugged"}
     assert s["info"]["kill_switch"] and isinstance(s["info"]["keys"], dict)
@@ -346,3 +346,16 @@ async def test_the_app_gets_news_only_while_it_is_connected(hub):
         assert [m["item"]["state"] for m in hub.sent if m["type"] == "status"] == ["idle", "paused"]
     finally:
         runner.cancel()
+
+
+async def test_people_are_kept_from_the_app(hub, ctx):
+    shown = lambda: [m["items"] for m in hub.sent if m["type"] == "people"][-1]   # noqa: E731
+    await hub.command({"cmd": "keep_person", "name": "Rohan Mehta", "mail": "rohan@example.com"})
+    assert [(p["name"], p["mail"]) for p in shown()] == [("Rohan Mehta", "rohan@example.com")] and hub.snapshot()["people"] == shown()
+    uid = shown()[0]["id"]
+    await hub.command({"cmd": "keep_person", "id": uid, "name": "Rohan M.", "mail": "rohan.m@example.com"})
+    assert [(p["id"], p["name"], p["mail"]) for p in shown()] == [(uid, "Rohan M.", "rohan.m@example.com")]
+    answer = await hub.command({"cmd": "keep_person", "name": "Priya", "mail": "priya at home"})
+    assert answer["type"] == "error" and "isn't a whole mail ID" in answer["text"] and len(shown()) == 1
+    await hub.command({"cmd": "drop_person", "id": uid})
+    assert shown() == [] and ctx.people.all() == []

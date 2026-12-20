@@ -16,6 +16,10 @@ assistant:
   max_history_turns: 8          # past turns sent to the AI so it can follow the conversation
   history_reset_min: 10         # start a fresh conversation after this much silence
 
+friend:                         # Jarvis as a friend (also in the app: Settings > General)
+  speaks_up: sometimes          # how often it says something of its own accord: never, sometimes (up to 4 times a day), often (up to 9).
+                                # It goes by the clock, the battery and how long you've been sitting. Never in a call or a full-screen film
+
 performance:                    # keep the laptop responsive (i5-12500H: 4 fast + 8 efficient cores)
   boost_while_answering: true   # full CPU speed only while answering; normal when idle
   onnx_threads: 2               # Piper voices
@@ -79,6 +83,7 @@ tts:                            # text-to-speech, runs on this laptop. The app (
       model_file: models/piper/hi_IN-priyamvada-medium.onnx
   more_voices: [en_GB-cori-medium]     # also downloaded, to try in the app. Any name from huggingface.co/rhasspy/piper-voices
   length_scale: 1.05            # >1 slower, <1 faster speech. A little slower sounds calmer
+  feelings: 1.0                 # how clearly you hear whether Jarvis is happy, caring, sorry, angry ...: 0 = not at all, 1.5 = theatrical
 
 brain:                          # free cloud models, tried top to bottom
   order: [groq, cloudflare, gemini, openrouter]   # the two that never learn from what you say come first
@@ -211,6 +216,7 @@ mail:                           # your Gmail, only for reading. Address and app 
   address_env: GMAIL_ADDRESS
   password_env: GMAIL_APP_PASSWORD
   ids: ""                       # the mail IDs you send from, with commas between them. Easier in the app: Settings > Your Gmail
+  from: ""                      # the one your mails go from without asking; empty = Jarvis asks every time. Also in the app: Notebook > People
   write_in: comet               # new mails open in this browser; if it isn't installed, in your normal one
 
 weather:

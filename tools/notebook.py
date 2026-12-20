@@ -173,6 +173,10 @@ def _remember_check(ctx, fact: str, topic: str = "") -> Check | None:
       wanted=r"remember|keep in mind|forget|save|note|know|\bmy\b|\bi\b|yaad|mera|meri|main|याद|मेरा|मेरी|मैं", ask=("Remember \"{fact}\"?", "\"{fact}\" याद रखूँ?"),
       fact="only the fact: 14 June 2001, or: The spare key is with Rohan", topic="for a fact about the user, what it is: Name, Birthday, College. It replaces the old one")
 def remember(ctx, fact: str, topic: str = "") -> Result:
+    from tools.people import as_person, saved
+
+    if person := as_person(fact):   # "Rohan's mail ID is ...": that's what the list of people is for
+        return saved(ctx, *person)
     if not topic:
         topic, fact = split(fact)
     try:

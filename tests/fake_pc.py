@@ -87,9 +87,13 @@ class FakePC:
             if app.name not in self.never_opens:
                 self.window(app.name)
 
-        def open_with(exe: str, address: str) -> None:
+        def open_with(exe: str, address: str = "", flags: tuple = ()) -> None:
             """Gmail's new mail: the title says which account it's in."""
-            act(f"open {address}")
+            program = Path(exe).stem
+            act(" ".join(filter(None, ["open", program if program != "comet" else "", *flags, address])))
+            if flags or "mail.google" not in address:
+                self.window({"chrome": "Google Chrome", "comet": "Comet"}.get(program, program), f"{address or 'New Tab'} - {program}")
+                return
             asked = parse_qs(urlsplit(address).query)
             account = next((a for a in self.accounts if a == asked.get("authuser", [self.accounts[0]])[0]), None)
             self.window("Comet", f"Compose Mail - {account} - Gmail - Comet" if account else "Sign in - Google Accounts - Comet")
@@ -117,7 +121,7 @@ class FakePC:
             windows=lambda: list(self.open), foreground=lambda: self.open[0] if self.open else None, own_window=lambda: 1,
             window_class=lambda w: self.classes.get(w.hwnd, ""), takes_typing=lambda w: True, is_open=lambda w: w in self.open, focus=focus, close=close,
             show=lambda w, how: act(f"{how} {w.title}"), snap=lambda w, side: act(f"snap {side} {w.title}"), visible_area=lambda w: (0, 0, 800, 600),
-            press=press, browser_exe=lambda name: "C:\\comet.exe" if self.has_comet else "", open_with=open_with, type_characters=type_characters, click=lambda button="left", times=1: act(f"click {button} {times}", True),
+            press=press, browser_exe=lambda name: {"Comet": "C:\\comet.exe", "comet": "C:\\comet.exe" if self.has_comet else "", "Google Chrome": "C:\\chrome.exe", "Brave": "C:\\brave.exe", "Microsoft Edge": "C:\\msedge.exe"}.get(name, ""), open_with=open_with, type_characters=type_characters, click=lambda button="left", times=1: act(f"click {button} {times}", True),
             scroll=lambda n: act(f"scroll {n}", True), move_pointer=lambda dx, dy: act(f"move {dx} {dy}", True), pointer_in_corner=lambda: self.in_corner,
             get_clipboard=lambda: ("", True) if self.clipboard_is_private else (self.clipboard, False), set_clipboard=set_clipboard,
             focused_element=lambda: self.element, element_under_pointer=lambda: self.under_pointer, installed_apps=lambda: [App(n, n) for n in APPS], run_app=run_app,
@@ -148,6 +152,11 @@ class FakePC:
         async def playing_in(program):
             return None
 
+        self.page, self.tabs = ("", []), {}   # what the browser shows; the tabs of each window
+        monkeypatch.setattr(win, "web_page", lambda w, longest=0: self.page)
+        monkeypatch.setattr(win, "tabs", lambda w: [win.Piece("tab", t) for t in self.tabs.get(w.hwnd, [])])
+        monkeypatch.setattr(win, "pick", lambda tab: act(f"pick {tab.name}"))
+        monkeypatch.setattr(win, "into", lambda w, box: focus(w) and not act(f"into {box.name}"))
         self.in_mail, self.arriving, self.gmail_takes = {}, [], True   # the files in each new mail
 
         def read_page(w):

@@ -63,10 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     from ui.app.bridge import Bridge
     from ui.app.frames import CameraPictures
     from ui.app.sphere import register
+    from ui.launch import APP_ID, pythonw
 
     register()
     preview = args.preview is not None
-    winfx.app_id("Jarvis.Assistant")
+    winfx.app_id(APP_ID)
     QQuickWindow.setDefaultAlphaBuffer(True)
     app = QGuiApplication([sys.argv[0]])
     app.setApplicationName("Jarvis")
@@ -107,12 +108,16 @@ def main(argv: list[str] | None = None) -> int:
     context.setContextProperty("startSection", args.section)
     context.setContextProperty("startWidth", width)
     context.setContextProperty("startHeight", height)
+    engine.setInitialProperties({"visible": False})   # first its icon, then the window
     engine.load(QUrl.fromLocalFile(str(QML / "Main.qml")))
     if not engine.rootObjects():
         log.error("the window could not be made: %s", problems)
         print("\n".join(problems), file=sys.stderr)
         return 1
     window = engine.rootObjects()[0]
+    if not preview:
+        winfx.taskbar_button(int(window.winId()), APP_ID, "Jarvis", ICON, f'"{pythonw()}" "{ROOT / "app.pyw"}"')
+    window.show()
 
     def bring_forward() -> None:
         window.showNormal() if window.visibility() == window.Visibility.Minimized else window.show()

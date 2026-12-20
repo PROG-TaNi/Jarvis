@@ -26,7 +26,9 @@ When something here changes, update this file first.
   (no mouse, no keys). It depends on the app's English button names ("Play ..."). Plain questions about new mail don't wait for the AI to
   choose a tool (`first_look` in `brain/intents.py`).
 - **Files in mails, a notebook, and a desktop pet (asked for on 2026-12-20): built 2026-12-20.** See "Files in mails, the notebook and the desktop pet" below.
-- Phases 5–7: not started. (Writing mails was part of Phase 7; WhatsApp still is.)
+- **Feelings in the voice, people with mail IDs, a usual sender, browser control, and Jarvis as a friend (asked for on 2026-12-20): built 2026-12-20, waiting for your test.**
+  See "Feelings, people, the browser and the friend" below. Browser control was part of Phase 5.
+- Phases 5–7: the rest isn't started: the screen agent (5), reminders for another day (6), WhatsApp (7).
 
 ## Hard constraints
 
@@ -562,6 +564,22 @@ So Jarvis will never send bulk messages, broadcasts, or messages to numbers that
   instead, or through a small helper extension. Phase 5 starts by testing which method works.
 - **Safety.** If the remote-control port is used, it listens only on this PC (localhost) and is open only
   while Jarvis is running. Every browser action Jarvis takes is logged, and Ctrl+Alt+J stops it at once.
+
+## Feelings, people, the browser and the friend (added 2026-12-20)
+
+- **You asked for:** a voice in which anger, care and happiness are clearly heard; names with mail IDs in the notebook area, so that "mail XYZ" is enough; one usual mail ID to send from, without being
+  asked; control of any browser, such as incognito and inspect mode; and a friend like Iron Man's JARVIS, who cares, suggests and recommends, not every time but sometimes.
+- **Feelings (`tts/feeling.py`):** the AI begins an answer with a word in brackets, such as `[caring]`. It is taken out before anything is spoken, shown or written into a mail. Without one, the words
+  themselves tell (`core/look.py`). Piper is asked for the pace; pitch, melody, loudness, sharpness and breath are changed afterwards on the laptop (PSOLA), about 0.1 to 0.4 s for a 5-second sentence. No new
+  model, no new service. Checked by letting an AI listen without being told: with words that fit, it named 7 of 8; with the same neutral sentence for all, only 1 of 8, so the voice supports the words
+  and doesn't replace them. A voice that acts would need a paid or registered service (for example Azure Speech, with a free allowance).
+- **People (`tools/people.py`):** `data/people.json`, git-ignored. The AI passes on a name; the address is looked up here. An address gets in only if you typed or said it.
+- **The usual sender:** `mail.from`, kept in `data/settings.json`. **The yes before a mail is sent stays**, because that is your own rule; it's the only question left.
+- **The browser (`tools/browser.py`):** shortcuts, start options such as `--incognito`, and Windows' accessibility for tabs, links and buttons. No remote-control port and no extension, so it works in your
+  everyday profile. Level 1: opening, tabs, tools, reading, pressing what you name. Level 2: buttons that send, buy, delete, sign in or agree, and anything that a page suggested. Level 3: passwords,
+  payment details, robot checks.
+- **The friend (`core/friend.py`):** decides every 30 seconds from the clock, the battery and the time since the last key or mouse movement; no AI and no network. At most 4 times a day ("sometimes") or
+  9 ("often"), at least 75 or 35 minutes apart. Quiet in calls, full screen, with the microphone off, or when nobody is there. About every fourth answer may end with an idea of its own.
 
 ## Build phases
 

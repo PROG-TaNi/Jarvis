@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import logging
 from ctypes import wintypes
+from pathlib import Path
 
 log = logging.getLogger("jarvis.app")
 
@@ -36,6 +37,29 @@ def app_id(name: str) -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(name))
     except (OSError, AttributeError):
         pass
+
+
+def taskbar_button(hwnd: int, name: str, title: str, icon: Path, command: str) -> None:
+    """The window's button on the taskbar: its icon, and how to start it again when it's pinned there. Call it before the window is shown.
+
+    Windows asks a new window for its icon at once. If that is still busy, it takes the one of the window's class, which is a blank window unless it's set here."""
+    try:
+        import win32api
+        import win32con
+        import win32gui
+        from win32com.propsys import propsys, pscon
+
+        for which, size in ((win32con.GCL_HICON, win32con.SM_CXICON), (win32con.GCL_HICONSM, win32con.SM_CXSMICON)):
+            side = win32api.GetSystemMetrics(size)
+            picture = win32gui.LoadImage(0, str(icon), win32con.IMAGE_ICON, side, side, win32con.LR_LOADFROMFILE)
+            ctypes.windll.user32.SetClassLongPtrW(ctypes.c_void_p(hwnd), which, ctypes.c_void_p(int(picture)))
+        store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
+        for key, value in ((pscon.PKEY_AppUserModel_RelaunchCommand, command), (pscon.PKEY_AppUserModel_RelaunchDisplayNameResource, title),
+                           (pscon.PKEY_AppUserModel_RelaunchIconResource, f"{icon},0"), (pscon.PKEY_AppUserModel_ID, name)):
+            store.SetValue(key, propsys.PROPVARIANTType(value))
+        store.Commit()
+    except Exception as e:  # noqa: BLE001 - only the icon would be missing
+        log.warning("could not set the taskbar button: %s", e)
 
 
 def _set(hwnd: int, attribute: int, value: int) -> bool:

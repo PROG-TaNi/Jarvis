@@ -30,6 +30,7 @@ _TASKS = ["title", "kind", "status", "detail", "progress", "started", "ended", "
 _DOCS = ["path", "name", "kind", "how", "at", "words", "about", "exists", "folder"]
 _ACTIVITY = ["at", "action", "icon", "text", "result", "by", "day", "time"]
 _NOTES = ["about", "text", "at"]
+_PEOPLE = ["name", "mail", "at"]
 _TIMERS = ["label", "total", "remaining"]   # "left" is taken in QML
 _USAGE = ["key", "provider", "modelName", "used", "limit", "has_key", "resting_s", "why", "alert", "service", "serviceName"]   # "model" means something else in QML
 _VOICES = ["name", "label", "about", "gender", "language", "file"]
@@ -68,6 +69,7 @@ class Bridge(QObject):
         self.timers = ItemModel(_TIMERS, parent=self)
         self.facts = ItemModel(_NOTES, parent=self)                     # the notebook: about you,
         self.notes = ItemModel(_NOTES, newest_first=True, parent=self)  # and what to remember
+        self.people = ItemModel(_PEOPLE, parent=self)                   # who you write to
         self.usage = ItemModel(_USAGE, key="key", parent=self)
         self.voices = ItemModel(_VOICES, key="name", parent=self)
         self._state, self._state_text, self._level = "asleep", "Jarvis is asleep", 0.0
@@ -173,6 +175,7 @@ class Bridge(QObject):
             self.timers.reset(_timers(m.get("timers", [])))
             self.usage.refresh(_usage(m.get("usage", [])))
             self._set_notebook(m.get("notebook") or [])
+            self.people.refresh(m.get("people") or [])
             self._question = m.get("question")
             self._apply_settings(m.get("settings") or {})
             self._health, self._info = m.get("health") or {}, m.get("info") or {}
@@ -190,7 +193,7 @@ class Bridge(QObject):
         elif kind == "chat":
             self.chat.upsert(_with_time(m["item"]))
             if m["item"].get("who") in ("you", "jarvis"):
-                self._feel(look.mood_of(m["item"].get("text", "")) if m["item"]["who"] == "jarvis" else "calm")
+                self._feel((m["item"].get("feels") or look.mood_of(m["item"].get("text", ""))) if m["item"]["who"] == "jarvis" else "calm")
         elif kind == "chat_cleared":
             self.chat.reset([])
         elif kind == "task":
@@ -213,6 +216,8 @@ class Bridge(QObject):
             self._apply_settings(m.get("item") or {})
         elif kind == "notebook":
             self._set_notebook(m.get("items") or [])
+        elif kind == "people":
+            self.people.refresh(m.get("items") or [])
         elif kind == "show":
             self.showRequested.emit()
         elif kind == "hide":
@@ -434,6 +439,10 @@ class Bridge(QObject):
         return self.notes
 
     @Property(QObject, constant=True)
+    def peopleModel(self) -> QObject:
+        return self.people
+
+    @Property(QObject, constant=True)
     def timerModel(self):
         return self.timers
 
@@ -494,7 +503,7 @@ class Bridge(QObject):
     def setSetting(self, key: str, value) -> None:
         if self._send({"cmd": "set", "key": key, "value": value}):
             short = {"tts.length_scale": "speed", "wake_word.threshold": "wake_threshold", "assistant.follow_up_seconds": "follow_up_seconds",
-                     "audio.chime": "chime", "safety.notifications": "notifications", "assistant.user_name": "user_name", "mail.ids": "mail_ids",
+                     "audio.chime": "chime", "safety.notifications": "notifications", "assistant.user_name": "user_name", "mail.ids": "mail_ids", "mail.from": "mail_from", "tts.feelings": "feelings", "friend.speaks_up": "friendly",
                      "app.open_with_jarvis": "open_with_jarvis", "app.pet": "pet", "look.colour": "colour", "look.follow": "colour_follows", "tts.voices.en": "voice_en", "tts.voices.hi": "voice_hi",
                      "camera.lock_after_s": "lock_after_s"}.get(key)
             if short:
@@ -539,6 +548,19 @@ class Bridge(QObject):
     @Slot(str)
     def dropNote(self, uid: str) -> None:
         self._send({"cmd": "drop_note", "id": uid})
+
+    @Slot(str, str, str)
+    def keepPerson(self, uid: str, name: str, mail: str) -> None:
+        """Someone you write to: add them, or change their name or mail ID."""
+        self._send({"cmd": "keep_person", "id": uid, "name": name.strip(), "mail": mail.strip()})
+
+    @Slot(str)
+    def dropPerson(self, uid: str) -> None:
+        self._send({"cmd": "drop_person", "id": uid})
+
+    @Slot(str)
+    def tryFeeling(self, feeling: str) -> None:
+        self._send({"cmd": "try_feeling", "feeling": feeling})
 
     @Slot()
     def forgetTasks(self) -> None:

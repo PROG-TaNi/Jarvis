@@ -31,8 +31,9 @@ class FakeSpeech:
     def heard(self):
         return " ".join(self.lines[:1])   # pretend only the first sentence had been played
 
-    def say(self, text):
+    def say(self, text, feels=""):
         if not self.stopped:
+            self.mouth.feelings.append(feels)
             self.lines.append(text)
             self.mouth.said.append(text)
             self.first_sound_at = self.first_sound_at or time.perf_counter()
@@ -45,6 +46,7 @@ class FakeSpeech:
 class FakeMouth:
     def __init__(self):
         self.said, self.current, self.still_talking, self.chimes, self.stops = [], None, False, 0, 0
+        self.feelings = []   # of everything it said
 
     def begin(self):
         self.current = FakeSpeech(self)
@@ -479,6 +481,37 @@ async def test_a_timer_waits_until_nobody_is_talking(world):
     world.mouth.still_talking = False
     await asyncio.sleep(0.3)
     assert world.mouth.said[-1] == "Your 1 minute timer is up." and world.mouth.chimes == 1
+
+
+async def test_the_feeling_is_in_the_voice_and_not_in_the_words(world):
+    world.brain.answers = ["[caring] Oh no, that sounds rough. [happy] But you did it!", "[angry] नहीं! अब सो जाओ।", "It's Canberra."]
+    await world.hear("I'm so tired, but the exam went well")
+    assert world.mouth.said == ["Oh no, that sounds rough.", "But you did it!"] and world.mouth.feelings == ["caring", "happy"]
+    await world.hear("मैं आज भी नहीं सोऊँगा")
+    assert not any("[" in s or "angry" in s for s in world.mouth.said) and set(world.mouth.feelings[2:]) == {"angry"}
+    await world.hear("What's the capital of Australia?")
+    assert world.mouth.said[-1] == "It's Canberra." and world.mouth.feelings[-1] in ("", "calm")
+
+
+async def test_jarvis_starts_the_conversation_and_you_answer_without_its_name(world):
+    words = ("You've done plenty today. Shall I put on some of your songs?", "आज काफ़ी काम हो गया। तुम्हारे कुछ गाने चला दें?")
+    assert world.a.chat_up(words, "happy")
+    await world.post()
+    assert world.mouth.said == [words[0]] and world.mouth.feelings == ["happy"] and world.mouth.chimes == 0 and world.ears.orders == ["follow_up"]
+    world.brain.answers = ["Good choice."]
+    await world.hear("yes, something calm", "follow_up")
+    assert world.mouth.said[-1] == "Good choice." and words[0] in world.brain.notes[0]   # the AI knows what that "yes" is about
+
+
+async def test_jarvis_does_not_start_one_while_you_are_talking(world):
+    world.mouth.still_talking = True
+    world.brain.answers = ["Once upon a time."]
+    await world.hear("Tell me a story")
+    assert not world.a.chat_up(("Time for a break.", "थोड़ा आराम कर लो।"), "caring")
+    world.mouth.still_talking = False
+    world.ears.listening = True
+    await world.post()
+    assert not world.a.chat_up(("Time for a break.", "थोड़ा आराम कर लो।"), "caring") and "Time for a break." not in world.mouth.said
 
 
 # --- dictation ---------------------------------------------------------------------------------------------

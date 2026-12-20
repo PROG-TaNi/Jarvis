@@ -80,9 +80,10 @@ Item {
                     title: "How Jarvis speaks"
                     glyph: Theme.glyphs.volume
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 170
+                    Layout.preferredHeight: speaking.implicitHeight + 62
                     ColumnLayout {
-                        anchors.fill: parent
+                        id: speaking
+                        anchors { left: parent.left; right: parent.right }
                         spacing: 10
                         HudSlider {
                             Layout.fillWidth: true
@@ -93,6 +94,33 @@ Item {
                             leftText: "Quicker"
                             rightText: "Slower, calmer"
                             onCommitted: v => bridge.setSetting("tts.length_scale", Math.round(v * 100) / 100)
+                        }
+                        HudSlider {
+                            Layout.fillWidth: true
+                            title: "Feelings in the voice"
+                            from: 0; to: 1.5; stepSize: 0.25
+                            value: page.st.feelings !== undefined ? page.st.feelings : 1.0
+                            valueText: value === 0 ? "none, always calm" : value < 0.8 ? "gentle" : value < 1.2 ? "clear" : "like on a stage"
+                            leftText: "Always calm"
+                            rightText: "Strong"
+                            onCommitted: v => bridge.setSetting("tts.feelings", Math.round(v * 100) / 100)
+                        }
+                        Flow {   // hear each of them
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Repeater {
+                                model: bridge.moods
+                                HudButton {
+                                    required property var modelData
+                                    objectName: "feel-" + modelData.key
+                                    compact: true
+                                    glyph: Theme.glyphs.play
+                                    text: modelData.name
+                                    tone: Qt.lighter(modelData.colour, 1.15)
+                                    tip: "Hear how Jarvis sounds then"
+                                    onClicked: bridge.tryFeeling(modelData.key)
+                                }
+                            }
                         }
                         HudSwitch {
                             Layout.fillWidth: true
@@ -151,7 +179,7 @@ Item {
                     title: "General"
                     glyph: Theme.glyphs.settings
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 318
+                    Layout.preferredHeight: 392
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 6
@@ -166,6 +194,34 @@ Item {
                                 text: page.st.user_name || ""
                                 placeholderText: "your name"
                                 onEditingFinished: if (text !== (page.st.user_name || "")) bridge.setSetting("assistant.user_name", text)
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 3
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Text { Layout.fillWidth: true; text: "Speaks up by itself"; font.family: Theme.body; font.pointSize: 10.125; color: Theme.text }
+                                Repeater {
+                                    model: [{ value: "never", label: "Never" }, { value: "sometimes", label: "Sometimes" }, { value: "often", label: "Often" }]
+                                    HudButton {
+                                        required property var modelData
+                                        readonly property bool chosen: (page.st.friendly || "sometimes") === modelData.value
+                                        objectName: "friendly-" + modelData.value
+                                        compact: true
+                                        text: modelData.label
+                                        tone: chosen ? Theme.gold : Theme.cyan
+                                        solid: chosen
+                                        onClicked: bridge.setSetting("friend.speaks_up", modelData.value)
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: "Like a friend: it's late, take a break, the battery is low, an idea for the evening. Never in a call or a full-screen film."
+                                font.family: Theme.body; font.pointSize: 8.6; color: Theme.textFaint
                             }
                         }
                         HudSwitch {
@@ -270,8 +326,8 @@ Item {
                         }
                         Label { text: "Your Gmail"; Layout.topMargin: 4 }
                         Para {
-                            text: "Say \"mail Rohan that I'll be late\": Jarvis writes it, opens it in Gmail in Comet, asks from which mail ID it should go, and "
-                                + "sends it only after your yes. These are the mail IDs it offers; they must be signed in in Comet."
+                            text: "Say \"mail Rohan that I'll be late\": Jarvis finds Rohan's mail ID on the Notebook page, writes the mail, opens it in Gmail in Comet and "
+                                + "sends it after your yes. It goes from the mail ID on top of that list of people. These are your others, for \"mail it from my work ID\"; they must be signed in in Comet."
                         }
                         HudField {
                             Layout.fillWidth: true

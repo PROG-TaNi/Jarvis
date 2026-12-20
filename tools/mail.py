@@ -10,6 +10,7 @@ from urllib.parse import quote
 from tools import files as laptop_files, guard, letters, win
 from tools.base import Both, Call, Check, Level, Problem, Result, short, tool
 from tools.letters import ADDRESS, Draft
+from tools.people import which
 from tools.mailbox import Mail
 
 _IN_FULL = 5000       # characters of one mail, about 1,300 tokens
@@ -100,19 +101,26 @@ def _named(files) -> str:
     return f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else "".join(names)
 
 
-@tool("Write an email for the user, or a reply to one: it opens in Gmail in their browser, and they're asked which of their mail IDs it goes from. This sends nothing yet. "
+@tool("Write an email for the user, or a reply to one: it opens in Gmail in their browser, and they're asked before it's sent. "
       "Write the whole mail yourself, right away.", check=_write_check, final=True, timeout_s=240, private=("to", "subject", "body", "sender", "files"),
       wanted=r"mail|send|write|reply|answer|draft|compose|address|मेल|पता|भेज|लिख|जवाब|bhej|likh|jawab", ask=("Write a mail to {to}?", "{to} को मेल लिखूँ?"),
-      to="the address if the user gave it or check_mail shows it, else just the name. Never guess one", body="with a greeting; sign off with the user's name if you know it, else leave the sign-off out",
-      sender="only if the user already said which mail ID", files="files to attach: names, paths, or numbers from find_files, separated by ;")
+      to="the name as the user said it: the addresses of the people they know are looked up. An address only if they gave it or check_mail shows it. Never guess one", body="with a greeting; sign off with the user's name if you know it, else leave the sign-off out",
+      sender="only if the user said from which of their mail IDs", files="files to attach: names, paths, or numbers from find_files, separated by ;")
 def write_mail(ctx, to: str, subject: str, body: str, sender: str = "", files: str = "") -> Result:
     body = _signed(body.replace("\r\n", "\n").strip(), ctx.notebook.get("Name") or (ctx.cfg.get("assistant.user_name", "") or "").strip())
     if gap := _GAP.search(f"{subject}\n{body}"):
         raise Problem("there's a gap in that mail that I can't fill", "उस मेल में एक ख़ाली जगह रह गई है", data=f"Write it again without {gap[0]}, or ask the user for that detail.")
-    people, nobody = _recipients(ctx, to)
+    people, nobody, unclear = _recipients(ctx, to)
+    if unclear:
+        return Result(unclear, keep=True, asks=True, data=f"Nothing is written yet. The user was asked: {unclear[0]} Once they answer, call write_mail again with that whole name.")
     d = ctx.draft = Draft(people, nobody, short(subject, 200), body, files=_files(ctx, files))
     chosen = ctx.mail_ids.meant(sender) if sender else None
-    if chosen and _you_named(ctx, chosen):
+    if chosen is None and (m := ADDRESS.search(letters.written(sender))):   # one that Jarvis hasn't seen yet
+        chosen = m[0]
+    chosen = chosen if chosen and _you_named(ctx, chosen) else ctx.mail_ids.usual
+    if chosen and nobody:
+        return _ask_for_address(ctx, d, chosen)
+    if chosen:
         return _open_from(ctx, d, chosen)
     ids, before = ctx.mail_ids(), letters.browser_titles()
     letters.open_in_gmail(ctx, d, ids[0] if ids else "")
@@ -147,16 +155,52 @@ def _you_named(ctx, mail_id: str) -> bool:
     return letters._bare(mail_id) in letters._bare(letters.written(ctx.said)) or any(letters._bare(w) in name for w in re.findall(r"\w{4,}", ctx.said) if w.lower() not in ("mail", "email", "gmail", "from", "send", "with", "that"))
 
 
-def _recipients(ctx, to: str) -> tuple[list[str], list[str]]:
-    """The addresses that you gave or that wrote to you, and whoever is left without one."""
+def _recipients(ctx, to: str) -> tuple[list[str], list[str], Both | None]:
+    """The addresses that you gave, that wrote to you or that are in your list of people; whoever is left without one; and a question
+    if several people have that name."""
     people, nobody = [], []
-    for one in filter(None, (p.strip() for p in re.split(r"[,;]|\band\b", letters.written(to)))):
+    for one in filter(None, (p.strip() for p in re.split(r"[,;]|\band\b|\baur\b|और", letters.written(to)))):
         m = ADDRESS.search(one)
-        if m and (m[0].lower() in ctx.mailbox.senders or m[0].lower() in map(str.lower, ctx.mail_ids()) or letters.you_said(ctx, m[0])):
+        if m and (ctx.people.by_mail(m[0]) or m[0].lower() in ctx.mailbox.senders or m[0].lower() in map(str.lower, ctx.mail_ids()) or letters.you_said(ctx, m[0])):
             people.append(m[0])
+            continue
+        name = re.sub(r"[<>\"]", "", one.split("@")[0]).strip()
+        found = ctx.people.find(name)
+        if len(found) > 1:
+            return [], [], which(name, found)
+        if found:
+            people.append(found[0]["mail"])
+        elif re.fullmatch(r"me|myself|mujhe|मुझे|ख़ुद|खुद", name, re.I) and ctx.mail_ids():
+            people.append(ctx.mail_ids.usual or ctx.mail_ids()[0])
         else:
-            nobody.append(re.sub(r"[<>\"]", "", one.split("@")[0]).strip().title())
-    return people, nobody
+            nobody.append(name.title())
+    return list(dict.fromkeys(people)), nobody, None
+
+
+def _ask_for_address(ctx, d: Draft, mail_id: str) -> Result:
+    """It's clear from which mail ID it goes, but not where to."""
+    d.asked_in, d.chosen, d.sender = ctx.turn, False, mail_id
+    who = " and ".join(d.nobody)
+    return Result((f"I don't have a mail ID for {who} yet. What is it?", f"{who} का मेल आईडी अभी नहीं है। क्या है?"), keep=True, asks=True,
+                  data=f"The mail is written, but not open yet. The user was asked for the address of {who}. Once they tell you, call mail_to.")
+
+
+@tool("The user has told you the mail ID of whoever the mail from write_mail goes to. It's opened in Gmail, and they're asked whether to send it.", final=True, timeout_s=240, private=("address",),
+      wanted=r".", ask=("Send it to {address}?", "{address} को भेजना है?"), address="the address as the user said it; empty if they'd rather fill it in themselves")
+def mail_to(ctx, address: str = "") -> Result:
+    d = ctx.draft
+    if d is None:
+        raise Problem("There's no mail waiting. What should I write?", "कोई मेल तैयार नहीं है। क्या लिखना है?")
+    if d.asked_in == ctx.turn:
+        raise Problem("The user was asked for the address and hasn't answered yet")   # only the AI gets to see this
+    if address:
+        people, nobody, unclear = _recipients(ctx, address)
+        if unclear or not people:
+            raise Problem("That isn't a whole mail ID. Say or type all of it, like name at gmail dot com", "यह पूरा मेल आईडी नहीं है। पूरा बोलो या लिखो, जैसे name at gmail dot com")
+        if len(d.nobody) == 1 and len(people) == 1 and not ctx.people.by_mail(people[0]):
+            d.new = (d.nobody[0], people[0])   # it's saved once you have sent it: your yes also says that the address was understood
+        d.to, d.nobody, d.mail_id = [*d.to, *people], [], ""
+    return _open_from(ctx, d, d.sender or ctx.mail_ids.usual or (ctx.mail_ids() or [""])[0])
 
 
 def _ask_for_id(ctx, d: Draft, ids: list[str], then=None) -> Result:
@@ -185,7 +229,9 @@ def mail_from(ctx, mail_id: str, to: str = "") -> Result:
     if d.asked_in == ctx.turn:
         raise Problem("The user was asked for the mail ID and hasn't answered yet")   # only the AI gets to see this
     if to:
-        people, nobody = _recipients(ctx, to)
+        people, nobody, _ = _recipients(ctx, to)
+        if len(d.nobody) == 1 and len(people) == 1 and not ctx.people.by_mail(people[0]):
+            d.new = (d.nobody[0], people[0])
         d.to, d.nobody, d.mail_id = people or d.to, nobody, ""   # it has to be opened again, with the address in it
     said = letters.written(mail_id)
     chosen = ctx.mail_ids.meant(said)
@@ -199,6 +245,7 @@ def mail_from(ctx, mail_id: str, to: str = "") -> Result:
 
 def _open_from(ctx, d: Draft, mail_id: str) -> Result:
     if d.mail_id.lower() != mail_id.lower():
+        ctx.meanwhile(("I'm writing it in Gmail.", "जीमेल में लिख रहे हैं।"))
         letters.close_tab(d)
         before = letters.browser_titles()
         letters.open_in_gmail(ctx, d, mail_id)
@@ -251,7 +298,7 @@ def _send_check(ctx) -> Check:
     there = letters.attached(window)[0]   # what is really in it, not what should be
     files, saath = (f" with {_named(there)}", f"{_named(there)} के साथ ") if there else ("", "")
     if d and window.title == d.title and d.to:
-        who, about = ", ".join(d.to), f', "{short(d.subject, 50)}",' if d.subject else ""
+        who, about = ", ".join(_with_name(ctx, a) for a in d.to), f', "{short(d.subject, 50)}",' if d.subject else ""
         return Check(Level.ASK, (f"Send the mail{about}{files} to {who} from {mail_id}?", f"{mail_id} से {who} को मेल{about} {saath}भेज दूँ?"))
     return Check(Level.ASK, (f"Send the mail that's open in Gmail{files}, from {mail_id}?", f"जीमेल में जो मेल खुला है, उसे {saath}{mail_id} से भेज दूँ?"))
 
@@ -262,8 +309,35 @@ def send_mail(ctx) -> Result:
     if not letters.send(window):
         return Result(("I pressed Send, but Gmail hasn't confirmed it. Have a look at the window.", "सेंड दबा दिया, पर जीमेल ने पक्का नहीं किया। एक बार विंडो देख लो।"),
                       data="Send was pressed, but the mail is still on the screen. Don't say it was sent.")
+    new = ctx.draft.new if ctx.draft else None
     ctx.draft, ctx.sent_in = None, ctx.turn
+    if new:
+        try:
+            ctx.people.save(*new)
+            return Result((f"Sent. And I'll remember {new[0]}'s mail ID.", f"भेज दिया। {new[0]} का मेल आईडी भी याद रख लिया।"))
+        except ValueError:
+            pass
     return Result(("Sent.", "भेज दिया।"))
+
+
+def _with_name(ctx, address: str) -> str:
+    """ "Rohan, rohan@example.com": you hear both, so a wrong one can't slip through."""
+    p = ctx.people.by_mail(address)
+    return f"{p['name']}, {address}" if p else address
+
+
+@tool("From now on, send the user's mails from this one of their own mail IDs, without asking each time.", final=True, private=("mail_id",), wanted=r"mail|मेल", ask=("Send all mails from {mail_id}?", "सारे मेल {mail_id} से भेजूँ?"),
+      mail_id="one of theirs; empty = ask every time again")
+def usual_mail_id(ctx, mail_id: str = "") -> Result:
+    said = letters.written(mail_id)
+    chosen = ctx.mail_ids.meant(said) if said else ""
+    if chosen is None and (m := ADDRESS.search(said)) and letters.you_said(ctx, m[0]):
+        chosen = m[0]
+    if chosen is None or chosen and not _you_named(ctx, chosen):
+        raise Problem("I don't know that mail ID. Say or type the whole address", "यह मेल आईडी नहीं पता। पूरा पता बोलो या लिखो", data=f"Their mail IDs: {', '.join(ctx.mail_ids())}. Ask them.")
+    if ctx.settings:
+        ctx.settings.change("mail.from", chosen)
+    return Result((f"From now on your mails go from {chosen}.", f"अब से आपके मेल {chosen} से जाएँगे।") if chosen else ("I'll ask you each time.", "अब से हर बार पूछ लेंगे।"))
 
 
 # --- how a mail is shown to the AI ---------------------------------------------------------------------

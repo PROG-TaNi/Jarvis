@@ -22,6 +22,7 @@ from stt.engines import CloudflareWhisper, GroqWhisper, LocalWhisper
 from stt.recordings import Listener
 from tools import hardware, win
 from tools.camera import FEATURE_OF
+from tts.feeling import FEELINGS, SAMPLES
 from ui.notify import Notifier
 
 log = logging.getLogger("jarvis")
@@ -42,6 +43,7 @@ async def run_voice(cfg, options: Options) -> int:
     if not _models_present(cfg):
         return 1
     print("Waking up ...", flush=True)
+    from core.friend import Friend
     from core.hub import Hub
     from core.link import Link
     from core.lookout import Lookout
@@ -115,7 +117,8 @@ async def run_voice(cfg, options: Options) -> int:
     controls = _Controls(assistant, hub, link, keeper, ears, mouth, wake, notifier, booster)
     settings.listeners.append(controls.apply)
     hub.on_command.update(pause=lambda m: controls.pause(bool(m.get("on"))), talk=lambda m: assistant.talk(),
-                          quit=lambda m: assistant.post(Quit()), preview=lambda m: controls.preview(str(m.get("voice", ""))))
+                          quit=lambda m: assistant.post(Quit()), preview=lambda m: controls.preview(str(m.get("voice", ""))),
+                          try_feeling=lambda m: controls.try_feeling(str(m.get("feeling", ""))))
     assistant.context.show_app = controls.show_app
     tray = None
     if options.tray and not options.feed:
@@ -132,6 +135,8 @@ async def run_voice(cfg, options: Options) -> int:
             tray = None
     controls.tray = tray
     watching = [asyncio.create_task(hub.run()), asyncio.create_task(controls.watch()), asyncio.create_task(lookout.run())]
+    if not options.feed:
+        watching.append(asyncio.create_task(Friend(assistant, notifier, cfg, DATA / "friend.json", quiet=lambda: hub.paused).run()))
 
     ears.start()
     if not options.feed:
@@ -216,6 +221,20 @@ class _Controls:
         if voice:
             self._later(self._try(voice))
 
+    def try_feeling(self, feels: str) -> None:
+        """The buttons in the settings: hear how Jarvis sounds when it feels like this."""
+        if feels in FEELINGS:
+            self._later(self._feel(feels))
+
+    async def _feel(self, feels: str) -> None:
+        if self._booster:
+            self._booster.on()
+        try:
+            await self._mouth.try_feeling(feels, SAMPLES[feels]).finished()
+        finally:
+            if self._booster and not self._a._busy:
+                self._booster.off()
+
     async def _try(self, voice: dict) -> None:
         if self._booster:
             self._booster.on()
@@ -235,6 +254,8 @@ class _Controls:
             self._later(self._switch(language, value["model_file"]))
         elif key == "tts.length_scale":
             self._mouth.set_speed(value)
+        elif key == "tts.feelings":
+            self._mouth.strength = float(value)
         elif key == "wake_word.threshold":
             self._wake.threshold = float(value)
         elif key == "assistant.follow_up_seconds":

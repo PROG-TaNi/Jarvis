@@ -39,6 +39,8 @@ class Draft:
     asked_in: int = -1           # the turn in which you were asked for the mail ID
     too_long: bool = False       # the text didn't fit into the link, so it's on the clipboard
     files: list[Path] = field(default_factory=list)   # to be attached once it's clear which mail ID it goes from
+    sender: str = ""             # the mail ID it will go from, if that is clear before it's open
+    new: tuple[str, str] | None = None   # a person whose address you have just told Jarvis
     chosen: bool = False         # you've said which one
 
 
@@ -54,11 +56,17 @@ class MailIds:
         except (OSError, ValueError, TypeError):
             seen = []
         login = self._cfg.mail_login()
-        every = seen + ADDRESS.findall(str(self._cfg.get("mail.ids", "") or "")) + ([login[0]] if login else [])
+        every = seen + ([self.usual] if self.usual else []) + ADDRESS.findall(str(self._cfg.get("mail.ids", "") or "")) + ([login[0]] if login else [])
         once: dict[str, str] = {}
         for a in every:
             once.setdefault(a.lower(), a)
         return list(once.values())
+
+    @property
+    def usual(self) -> str:
+        """The one your mails go from unless you say otherwise, or "" to be asked every time."""
+        m = ADDRESS.search(str(self._cfg.get("mail.from", "") or ""))
+        return m[0] if m else ""
 
     def used(self, address: str) -> None:
         ids = [address] + [a for a in self() if a.lower() != address.lower()]
@@ -66,7 +74,7 @@ class MailIds:
         self._file.write_text(json.dumps(ids[:8]), encoding="utf-8")
 
     def meant(self, said: str) -> str | None:
-        """The one that fits what you said best: "the hello one" -> "helloeveryone@gmail.com"."""
+        """The one that fits what you said best: "the hello one" -> "hello.asha@example.com"."""
         ids = self()
         if m := ADDRESS.search(said):   # a whole address is that one or none: a similar one would be the wrong sender
             return next((a for a in ids if a.lower() == m[0].lower()), None)

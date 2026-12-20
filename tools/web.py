@@ -77,6 +77,10 @@ def _check_search(ctx, query: str = "", question: str = "", site: str = "") -> C
       final=True, wanted=r"search|google|look (it )?up|find|browse|play|watch|buy|order|khoj|dhoond|dhund|खोज|ढूँढ|ढूंढ|सर्च|गूगल|चला|देख",
       private=("query",), check=_check_search, ask=("Search for {query}?", "{query} खोजूँ?"), query="what to look for", site="youtube, amazon, maps ... or an address like croma.com; empty = the whole web")
 def search_web(ctx, query: str, site: str = "") -> Result:
+    if ctx.private_in == ctx.turn:
+        from tools.browser import NOT_HERE
+
+        return Result(data=NOT_HERE)
     links = ctx.cfg.get("web.search_links", {}) or {}
     default = ctx.cfg.get("web.search_with", "google")
     link = best(site, links.items(), 0.8) if site else links.get(default)

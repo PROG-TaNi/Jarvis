@@ -64,7 +64,7 @@ def snapshot(*, asking: bool = False, state: str = "speaking") -> dict:
              {"key": "groq:qwen/qwen3.8-27b", "provider": "groq", "model": "qwen/qwen3.8-27b", "used": 0, "limit": 100, "has_key": True, "resting_s": 0, "why": ""},
              {"key": "gemini:gemini-3.5-flash-lite", "provider": "gemini", "model": "gemini-3.5-flash-lite", "used": 0, "limit": None, "has_key": False, "resting_s": 0, "why": ""},
              {"key": "openrouter:free", "provider": "openrouter", "model": "deepseek-chat:free", "used": 0, "limit": 50, "has_key": False, "resting_s": 0, "why": ""}]
-    settings = {"user_name": "", "follow_up_seconds": 5, "wake_threshold": 0.5, "speed": 1.05, "chime": True, "notifications": True,
+    settings = {"user_name": "", "mail_from": "asha.rao@example.com", "feelings": 1.0, "friendly": "sometimes", "follow_up_seconds": 5, "wake_threshold": 0.5, "speed": 1.05, "chime": True, "notifications": True,
                 "open_with_jarvis": False, "colour": "#FF961E", "colour_follows": "one", "lock_after_s": 60, "voice_en": "en_GB-jenny_dioco-medium", "voice_hi": "hi_IN-priyamvada-medium", "voices": voices(),
                 "kill_switch": "ctrl+alt+j", "answer_timeout_s": 10}
     return {"type": "snapshot", "status": {"state": state, "text": STATES.get(state, ""), "level": 0.4},
@@ -77,6 +77,8 @@ def snapshot(*, asking: bool = False, state: str = "speaking") -> dict:
             "notebook": [{"id": f"n{n}", "about": about, "text": text, "at": now - 86400 * n} for n, (about, text) in enumerate((
                 ("Name", "Asha Rao"), ("Birthday", "14 June 2001"), ("College", "City College, Pune"), ("Degree", "B.Sc. in Physics"), ("", "The spare key is with Rohan"),
                 ("", "The Wi-Fi bill is due on the 5th of every month, and it can be paid online or at the shop next to the bakery")))],
+            "people": [{"id": f"p{n}", "name": name, "mail": mail, "at": now} for n, (name, mail) in enumerate((
+                ("Priya Nair", "priya.nair@example.com"), ("Rohan Mehta", "rohan@example.com"), ("Mum", "mum@example.com"), ("Professor Iyer", "r.iyer@citycollege.example")))],
             "settings": settings, "question": {"text": "Shut down the laptop?", "until": now + 7, "seconds": 10} if asking else None,
             "info": {"name": "Jarvis", "keys": {"groq": True, "cloudflare": False, "gemini": False, "openrouter": False, "gmail": False}, "pid": 0, "kill_switch": "ctrl+alt+j",
                      "answer_times": [1.2, 0.9, 1.4, 1.1, 0.0, 1.3], "documents_folder": str(folder)}}

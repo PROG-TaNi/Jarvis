@@ -77,6 +77,7 @@ class Hub:
         assistant.gate.watchers.append(self._action)
         context.jobs.listeners.append(self._job)
         context.notebook.listeners.append(lambda: self.send({"type": "notebook", "items": context.notebook.all()}))
+        context.people.listeners.append(lambda: self.send({"type": "people", "items": context.people.all()}))
         context.library.listeners.append(lambda entry: self.send({"type": "document", "item": self._document(entry)}))
         if self.settings:   # also when you change one by voice
             self.settings.listeners.append(lambda key, value: self.send({"type": "settings", "item": self.settings.public()}))
@@ -105,14 +106,15 @@ class Hub:
         self._answer = None
         self._say("you", text)
 
-    def jarvis(self, text: str) -> None:
+    def jarvis(self, text: str, feels: str = "") -> None:
         if self._echo:
             self._echo.jarvis(text)
         if self._answer is None:
-            self._answer = self._say("jarvis", text)
+            self._answer = self._say("jarvis", text, feels)
         else:
             gap = "" if self._answer["text"].endswith("—") else " "
             self._answer["text"] += gap + text
+            self._answer["feels"] = feels or self._answer["feels"]
             self.send({"type": "chat", "item": self._answer})
 
     def note(self, text: str) -> None:
@@ -142,8 +144,8 @@ class Hub:
         """Something Jarvis wants you to know, e.g. that the microphone sends only silence."""
         self.note(text)
 
-    def _say(self, who: str, text: str) -> dict:
-        item = {"id": f"c{next(self._ids)}", "who": who, "text": text, "at": time.time(), "meta": ""}
+    def _say(self, who: str, text: str, feels: str = "") -> dict:
+        item = {"id": f"c{next(self._ids)}", "who": who, "text": text, "at": time.time(), "meta": "", "feels": feels}
         self.chat.append(item)
         self.send({"type": "chat", "item": item})
         return item
@@ -271,7 +273,7 @@ class Hub:
                 "documents": [self._document(e) for e in (context.library.all() if context else [])],
                 "activity": list(self.activity)[-200:], "timers": self._timers(), "usage": self._usage(), "health": self._health(),
                 "settings": self.settings.public() if self.settings else {}, "info": self._info(),
-                "camera": context.eyes.status if context and context.eyes else {}, "notebook": context.notebook.all() if context else []}
+                "camera": context.eyes.status if context and context.eyes else {}, "notebook": context.notebook.all() if context else [], "people": context.people.all() if context else []}
 
     async def run(self) -> None:
         """Keep a connected app up to date: the state ten times a second, the rest once a second."""
@@ -492,6 +494,14 @@ class Hub:
                 return {"type": "error", "text": f"Not saved: {e}."}
         elif cmd == "drop_note":
             a.context.notebook.remove([str(message.get("id", ""))])
+        elif cmd == "keep_person":
+            try:
+                a.context.people.save(str(message.get("name", "")), str(message.get("mail", "")), str(message.get("id", "")))
+            except ValueError as e:
+                self.send({"type": "people", "items": a.context.people.all()})
+                return {"type": "error", "text": f"Not saved: {e}."}
+        elif cmd == "drop_person":
+            a.context.people.remove([str(message.get("id", ""))])
         elif cmd == "forget_tasks":
             self.forget_tasks()
         elif cmd == "clear_chat":

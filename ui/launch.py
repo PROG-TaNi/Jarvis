@@ -14,6 +14,7 @@ from core.paths import ROOT
 
 _QUIET = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no console, not tied to this one
 ICON = ROOT / "ui" / "assets" / "jarvis.ico"
+APP_ID = "Jarvis.Assistant"        # what Windows knows the app by: its window and its Start-menu entry belong together
 
 
 def pythonw() -> Path:
@@ -51,7 +52,7 @@ def menu_shortcut() -> Path:
     return _start_menu() / "Jarvis.lnk"
 
 
-def _make(link: Path, script: str, *args: str, about: str) -> Path:
+def _make(link: Path, script: str, *args: str, about: str, app_id: str = "") -> Path:
     import win32com.client
 
     link.parent.mkdir(parents=True, exist_ok=True)
@@ -62,6 +63,12 @@ def _make(link: Path, script: str, *args: str, about: str) -> Path:
     shortcut.IconLocation = f"{ICON},0"
     shortcut.Description = about
     shortcut.Save()
+    if app_id:
+        from win32com.propsys import propsys, pscon
+
+        store = propsys.SHGetPropertyStoreFromParsingName(str(link), None, 2, propsys.IID_IPropertyStore)   # 2: to write
+        store.SetValue(pscon.PKEY_AppUserModel_ID, propsys.PROPVARIANTType(app_id))
+        store.Commit()
     return link
 
 
@@ -80,4 +87,4 @@ def start_with_windows(on: bool) -> bool:
 
 
 def add_to_start_menu() -> Path:
-    return _make(menu_shortcut(), "app.pyw", about="Jarvis: your assistant's window")
+    return _make(menu_shortcut(), "app.pyw", about="Jarvis: your assistant's window", app_id=APP_ID)

@@ -51,7 +51,9 @@ Say them after "Hey Jarvis", or type them in the app.
 | "Search for running shoes" · "Search YouTube for Arijit Singh" | Opens the results in your browser, for you to look at |
 | "Weather in Pune tomorrow" | Answers |
 | "Do I have any new mails?" · "Tell me the last mail I got" · "Any unread mail?" · "Find the mail about my flight" · "Open that one" | Searches your Gmail and tells you what matters. See "Your Gmail" below. |
-| "Mail Rohan that I'll be late" | Writes it, opens it in Gmail in Comet, asks from which mail ID, and sends it after your yes |
+| "Mail Rohan that I'll be late" | Looks up Rohan's mail ID, writes the mail, opens it in Gmail in Comet, and sends it after your yes |
+| "Open incognito in Brave" · "Inspect this page" · "Go to the YouTube tab" · "What does this page say?" | See "Your browser" below |
+| "Recommend me a film for tonight" · "I'm so tired today" · "Talk to me more often" | See "Jarvis as a friend" below |
 | "Mail my resume to Rohan" · "Attach my timetable to the mail" | Finds the file, attaches it in Gmail, and names it when it asks whether to send |
 | "Remember that the spare key is with Rohan" · "Who has my spare key?" · "How old am I?" | Writes it into the notebook · looks there. See "The notebook" below. |
 | "Show the desktop pet" · "Hide the pet" | Jarvis on your desktop, as a sphere with rings. See "The desktop pet" below. |
@@ -70,19 +72,69 @@ Say them after "Hey Jarvis", or type them in the app.
 - **Ctrl+Alt+J** stops all typing, clicking and speech at once, from any window. So does pushing the mouse into a
   corner of the screen while Jarvis is typing or clicking.
 
+## Jarvis as a friend
+
+**You hear how it feels.** Happy, joking, caring, sorry, angry, alarmed or curious. The AI names the feeling of each answer, and the laptop changes the voice accordingly: how high, how lively, how fast,
+how loud, how sharp or soft. It works with every voice, in English and Hindi, costs no AI answers and takes a fraction of a second. Settings > How Jarvis speaks has a button to hear each one, and
+a slider from "always calm" to "like on a stage". With Settings > Jarvis's colour > Its mood, you see it too.
+
+**It has opinions.** Ask for a recommendation and you get one, with a reason. Now and then it adds an idea of its own at the end of an answer.
+
+**It speaks up by itself**, a few times a day at most:
+
+| When | What about |
+|---|---|
+| You sit down in the morning | Good morning |
+| You've been at the laptop for two hours without five minutes' break | A break |
+| Early afternoon, after a long morning | Have you eaten? |
+| In the evening | An idea: music, a film, how your day was |
+| Midnight · two o'clock and still there | Get some sleep · the same, and cross with you |
+| The battery is down to 18 % | Plug me in |
+
+You can answer it without "Hey Jarvis". It goes by the clock, the battery and how long ago you touched the keyboard or the mouse, and by nothing else; none of that leaves the laptop. It keeps quiet in a
+call, in front of a full-screen film, game or presentation, while its microphone is off, and when nobody is there. With music on, it only writes.
+**Never, Sometimes or Often:** Settings > General, or "talk to me more often", "stop giving me suggestions".
+
+## Your browser
+
+Name the browser (Chrome, Brave, Comet, Edge, Firefox, Opera, Vivaldi), or Jarvis takes the one you used last.
+
+| Say | What happens |
+|---|---|
+| "Open incognito in Brave" · "कॉमेट में इनकॉग्निटो खोलो" · "Open YouTube in incognito" · "Search for birthday gifts in incognito" | A private window (InPrivate in Edge). What you search there isn't written into Jarvis's log |
+| "Open YouTube in Chrome" · "Open a new Brave window" · "New tab" | Opens it there |
+| "Go to the YouTube tab" · "Close the Gmail tab" · "Open the last closed tab" | Finds the tab by its title, in all windows |
+| "Inspect this page" · "Open the console" · "Show me the source code" · "Show this page in mobile view" | The developer tools. "Inspect" again closes them |
+| "Open my history" · downloads, bookmarks, extensions, settings · "Find refund on this page" · "Zoom in" · "Print this page" · "Hard refresh" · "Copy the link" | Done in the browser |
+| "Clear my browsing history" | Opens the browser's window for it. You choose, and press the button yourself |
+| "What does this page say?" · "Sum up this website" | Reads the page in front and tells you. The text goes to Groq or Cloudflare, never to Gemini or OpenRouter |
+| "Click on Price list" · "Type red kite in the search box on this page" | Presses or fills in what you name |
+
+It asks before it presses anything that sends, buys, deletes, signs in or agrees to something, and whenever the idea to press it came from a page and not from you. It never fills in passwords, card
+numbers or codes, and never ticks "I'm not a robot". It works through the browser's own shortcuts and Windows' accessibility, so nothing is installed in your browsers.
+
 ## Your Gmail
+
+### People and their mail IDs
+
+The app's Notebook page (Ctrl+8) has a list of people with their mail IDs, as long as you like. Type them in there, or say "Rohan's mail ID is rohan@example.com". After that, the name is enough:
+"mail Rohan that I'll be late". Two Rohans? Jarvis asks which one. Somebody new? It asks you for the mail ID once, and remembers it when the mail has been sent.
+
+**The mail ID you send from** is above that list: "Your mails go from". Set it once, and Jarvis doesn't ask any more. Leave it empty, and it asks each time. For a single mail, say another one:
+"mail Rohan from my work mail ID that I'm ill". Each must be signed in in Comet.
+
+Both are only on this laptop (`data\people.json`, `data\settings.json`). The AI gets to see a mail ID only when you ask about it, and the one a mail goes to once it's written.
 
 ### Writing mails
 
 "Mail Rohan that I'll be late" · "Reply to that and say yes" · "रोहन को मेल करो कि मैं कल नहीं आऊँगा"
 
 1. Jarvis writes the mail and opens it in Gmail in Comet, so you can read it.
-2. It asks from which mail ID it should go. Say "the first one", "my work one" or the address. Put your mail IDs in Settings > Your Gmail;
-   Jarvis also remembers the ones you've used. Each must be signed in in Comet.
+2. Only if you haven't set the mail ID you send from: it asks which one. Say "the first one", "my work one" or the address.
 3. It reads out who it goes to, from which mail ID and about what, and sends it only if you say yes. Silence means no: the mail stays in Gmail, and
    "send it" works later, also after you've changed something in it.
 
-It never guesses an address: it uses one you say or type, or one from a mail you asked about. Otherwise it asks you. Writing needs no app password.
+It never guesses an address: it uses the one in your list, one you say or type, or one from a mail you asked about. Otherwise it asks you. Writing needs no app password.
 A reply is a new mail with "Re:" in the subject.
 
 **Files:** "mail my resume to Rohan", "attach the PDF I downloaded last". Jarvis finds the file, attaches it in Gmail, and waits until Gmail has
@@ -180,7 +232,7 @@ turn your head slowly to the left and to the right. It takes about ten seconds.
 
 "Remember that the spare key is with Rohan" · "Remember my birthday is 14 June 2001" · "याद रखो कि ..." · "What do you know about me?" · "Forget my college"
 
-The app's Notebook page (Ctrl+8) shows all of it: facts about you on the left, everything else on the right. Click an entry to change it.
+The app's Notebook page (Ctrl+8) shows all of it: facts about you and everything else on the left, your people and their mail IDs on the right. Click an entry to change it.
 
 - A fact about you replaces the old one. From your birthday, Jarvis works out how old you are. Your name signs your mails.
 - **Only on this laptop:** it's `data\notebook.json`. The AI is told which kinds of facts there are ("Name, Birthday"), not what they say. When a question
@@ -235,8 +287,8 @@ Settings > Jarvis's colour, or by voice. It's the colour of the sphere in the ap
 | Documents | What Jarvis wrote or changed, to open or find in its folder, and a form to have a new document written. |
 | Activity | Every action Jarvis took, from `logs\actions.log`, with the time and the outcome. |
 | Camera | What the camera sees, with the faces and the hand Jarvis recognises in it, the switches for the camera features, and your face. Press "Show the picture" to see it; it stops when you press Hide or leave the page. |
-| Notebook | What Jarvis remembers for you, and facts about you, to read, change and delete. |
-| Settings | Voice (press ▸ to hear one), how fast it speaks, the chime, how easily "Hey Jarvis" wakes it, how long it keeps listening after answering, your name, start-up, notifications, your AI keys, and the safety rules. |
+| Notebook | What Jarvis remembers for you, facts about you, and your people with their mail IDs, to read, change and delete. Also the mail ID your mails go from. |
+| Settings | Voice (press ▸ to hear one), how fast it speaks, its feelings (hear each one), how often it speaks up by itself, the chime, how easily "Hey Jarvis" wakes it, how long it keeps listening after answering, your name, start-up, notifications, your AI keys, and the safety rules. |
 | Guide | Everything Jarvis can do, with examples to click, what each AI model is for, and how to get a key for each service, step by step. |
 
 Ctrl+1 to Ctrl+8 switch pages; F1 opens the Guide. The app redraws less often when it's behind other windows and stops drawing when it
@@ -293,6 +345,8 @@ photos and screenshots.
 | `data\settings.json` | What you changed in the app's Settings, and which camera features are on |
 | `data\face.bin` | What your face looks like: a list of numbers, not a picture, encrypted for your Windows account. "Forget my face" deletes it. |
 | `data\notebook.json` | What you asked Jarvis to remember, and facts about you. Change or delete them on the Notebook page. |
+| `data\people.json` | Your people and their mail IDs. Change or delete them on the Notebook page. |
+| `data\friend.json` | When Jarvis last spoke up by itself, and about what ("break", "lunch"), so that it doesn't repeat itself |
 | `data\pet.json` | Where the desktop pet stands, and how big it is |
 | `data\usage.json` | How much of each free limit is used today |
 | `data\link.json` | While Jarvis runs: how the app reaches it (a port on this laptop, and a random secret) |
@@ -378,6 +432,8 @@ restart Jarvis after changing it.
 | `wake_word.threshold` (app: "How easily Hey Jarvis wakes it") | Wakes by itself? Try 0.6. Misses your "Hey Jarvis" or "Hello Jarvis"? Try 0.4. `logs\jarvis.log` notes each "almost woke" score (only the number) to help choose. |
 | `vad.end_silence_ms` | Cuts you off mid-sentence? Try 800. Each extra 100 ms also delays every answer by 100 ms. |
 | `stt.fallback` | `none` = never use the backup speech-to-text on the laptop |
+| `tts.feelings` (app: "Feelings in the voice") | 0 = always calm, 1 = clear, 1.5 = like on a stage |
+| `friend.speaks_up` (app: "Speaks up by itself") | never, sometimes (up to 4 times a day) or often (up to 9) |
 | `web.country` | Whose prices, news and time of day count when it looks something up. Now: India |
 | `camera.lock_after_s` (app: Camera page) | How long nobody may be there before the laptop locks |
 | `camera.index` | Which camera to use, if there are several: 0, 1, ... |

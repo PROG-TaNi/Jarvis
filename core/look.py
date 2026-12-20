@@ -20,13 +20,14 @@ PRESETS = {
     "white": ("Moonlight", "#C9DAF2", "white|silver|moonlight|grey|gray|safed|chandi|सफ़ेद|सफेद|चाँदी|व्हाइट"),
 }
 
-# what Jarvis's answer feels like: (name in the app, colour). "calm" has the colour you chose
+# what Jarvis's answer feels like: (name in the app, colour). "calm" has the colour you chose. How each of them sounds: tts/feeling.py
 MOODS = {
     "happy": ("Happy", "#FFCF1F"),
     "funny": ("Joking", "#25E07A"),
     "caring": ("Caring", "#FF4FA0"),
     "sorry": ("Sorry", "#3C74FF"),
-    "warning": ("Careful!", "#FF3A30"),
+    "angry": ("Angry", "#FF1A1A"),
+    "warning": ("Careful!", "#FF6A00"),
     "curious": ("Curious", "#9B5CFF"),
 }
 
@@ -38,6 +39,7 @@ _DAY = ((0.0, "#2456FF"), (4.5, "#2F60FF"), (5.6, "#8A58FF"), (6.4, "#FF4C8E"), 
 _SIGNS = {
     "warning": ((2.5, r"\b(be careful|careful!|watch out|beware|warning|danger(ous)?|scam|phishing|fraud|do not (open|click|share|pay)|don'?t (open|click|share|pay)|savdhaan?|khatra|khatarnak)\b|सावधान|ख़तर|खतर|धोखा"),
                 (1.5, r"\b(urgent(ly)?|immediately|right away|almost (full|empty)|running (low|out)|battery is (low|down)|low battery|suspicious|risky?|overdue|deadline|turant)\b|तुरंत|जोखिम|बैटरी कम")),
+    "angry": ((2.0, r"\b(that('s| is) not (ok|okay|fair|acceptable|funny)|how dare|i('m| am) (angry|furious|annoyed)|enough is enough|unacceptable|cut it out|gussa|bahut ho gaya|had ho gayi)\b|गुस्सा|ग़ुस्सा|बहुत हो गया|हद हो गई"),),
     "sorry": ((2.0, r"\b(sorry|apologi[sz]e|unfortunately|sad(ly)?|passed away|condolences?|heartbreaking|maaf|afsos|dukh)\b|माफ़|माफ|अफ़सोस|अफसोस|दुख"),
               (1.4, r"\b(couldn'?t|didn'?t work|can'?t (find|open|do|read|reach|see)|was(n'?t| not) able|unable|failed|no luck|went wrong|lost|nahi(n)? (ho paya|ho saka|mila|mili|khul))\b|नहीं (हो पाया|हो सका|मिला|मिली|खुल)|गड़बड़")),
     "caring": ((2.0, r"\b(take care|here for you|proud of you|not alone|get well|feel better|good ?night|sweet dreams|sleep well|you('ve| have) got this|all the best|good luck|apna (khayal|dhyan)|khayal rakh\w*|shubh ratri|dhyan rakhna)\b"

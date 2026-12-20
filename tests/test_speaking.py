@@ -153,6 +153,7 @@ def test_to_rate():
 
 class FakeVoice:
     """One second of sound per word, after a short delay."""
+    config = SimpleNamespace(noise_scale=0.667, noise_w_scale=0.8)
 
     def __init__(self, seconds_per_word=0.1):
         self.spoken, self._s = [], seconds_per_word
@@ -201,6 +202,8 @@ async def test_a_failed_sentence_does_not_silence_the_next(mouth):
     good = mouth._voices["en"]
 
     class Broken:
+        config = FakeVoice.config
+
         def synthesize(self, *a):
             raise RuntimeError("boom")
 
@@ -212,6 +215,25 @@ async def test_a_failed_sentence_does_not_silence_the_next(mouth):
     s.say("Good.")
     await asyncio.wait_for(s.finished(), 2)
     assert good.spoken == ["Good."]
+
+
+async def test_a_feeling_changes_how_it_is_said_but_not_the_words(mouth, monkeypatch):
+    from tts import feeling
+
+    put, options = [], []
+    monkeypatch.setattr(feeling, "put_into", lambda pcm, rate, f: put.append(f) or pcm)
+    voice = mouth._voices["en"]
+    plain = voice.synthesize
+    voice.synthesize = lambda text, o=None: options.append(o) or plain(text, o)
+    s = mouth.begin()
+    s.say("Take your time.", "calm"), s.say("Take your time.", "caring"), s.say("Take your time.", "happy")
+    await asyncio.wait_for(s.finished(), 5)
+    calm, caring, happy = (o.length_scale for o in options)
+    assert happy < calm < caring and voice.spoken == ["Take your time."] * 3 and put == [feeling.CALM, feeling.FEELINGS["caring"], feeling.FEELINGS["happy"]]
+    mouth.strength = 0.0   # switched off in the settings
+    s.say("Take your time.", "angry")
+    await asyncio.wait_for(s.finished(), 5)
+    assert put[-1] == feeling.CALM and options[-1].length_scale == calm
 
 
 async def test_real_voices_load_and_speak(cfg):

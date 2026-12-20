@@ -135,24 +135,25 @@ def too_dark(picture) -> str:
 
 # --- what Windows knows about the camera ------------------------------------------------------------------
 
-_PERMISSIONS = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
+_USES = r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore"
+_PERMISSIONS = rf"{_USES}\webcam"
 
 
-def used_by_others() -> bool:
-    """Is another program, such as a video call, using a camera right now? Windows keeps a list."""
+def used_by_others(what: str = "webcam") -> bool:
+    """Is another program, such as a video call, using a camera (or the "microphone") right now? Windows keeps a list."""
     import psutil
 
     own = psutil.Process().exe().replace("\\", "#").lower()
     try:
-        return any(name.lower() != own and stopped == 0 for name, stopped in _last_uses())
+        return any(name.lower() != own and stopped == 0 for name, stopped in (_last_uses() if what == "webcam" else _last_uses(rf"{_USES}\{what}")))
     except OSError:
         return False
 
 
-def _last_uses():
+def _last_uses(permissions: str = _PERMISSIONS):
     import winreg
 
-    for path in (_PERMISSIONS, rf"{_PERMISSIONS}\NonPackaged"):
+    for path in (permissions, rf"{permissions}\NonPackaged"):
         try:
             folder = winreg.OpenKey(winreg.HKEY_CURRENT_USER, path)
         except OSError:

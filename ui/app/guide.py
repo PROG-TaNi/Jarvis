@@ -31,9 +31,11 @@ def sections(cfg) -> list[dict]:
         ("resume", "Resume for a job", "library", "Jarvis copies the design of a resume you already have and rewords it for the job. It never adds a skill, number or "
          "job that isn't in your resume.", _RESUME),
         ("internet", "Internet", "globe", "Jarvis looks up facts and tells you the answer, or opens the search so you can look around yourself.", _INTERNET),
+        ("browser", "Your browser", "globe", "Private windows, tabs, inspect mode and more, in Chrome, Brave, Comet, Edge or any other browser you have. Name one, or Jarvis takes the one you used last.", _BROWSER),
         ("mail", "Gmail", "send", "Jarvis can search and read your Gmail, and write mails in Gmail on Comet. It never sends one without your yes.", _MAIL),
         ("notebook", "Notebook", "note", "Tell Jarvis what it should remember, and facts about you. It stays on this laptop, and you can read and change all of it on the "
          "Notebook page.", _NOTEBOOK),
+        ("friend", "Jarvis, your friend", "chat", "Jarvis has feelings you can hear, opinions, and an eye on how you're doing.", _FRIEND),
         ("pet", "Desktop pet", "spark", "Jarvis as a small companion on your desktop: a holographic sphere with rings, on top of all windows. It works with this app closed.", _PET),
         ("recordings", "Recordings", "mic", "Voice notes, lectures and meetings: Jarvis listens to the file and tells you what's in it.", _RECORDINGS),
         ("camera", "Camera", "camera", "Everything here is off until you switch it on. The light next to the camera shows when it's on.", _CAMERA),
@@ -106,15 +108,41 @@ _INTERNET = [
     _card("Weather", "", ("Weather in Pune tomorrow", "Will it rain today?", "I live in Pune")),
 ]
 
+_BROWSER = [
+    _card("Private windows", "Incognito in Chrome, Brave and Comet, InPrivate in Edge. What you search there isn't written into Jarvis's own log either.",
+          ("Open incognito in Brave", "Open YouTube in incognito in Chrome", "Search for birthday gifts in incognito", "कॉमेट में इनकॉग्निटो खोलो")),
+    _card("Tabs", "", ("Open a new tab in Brave", "Go to the YouTube tab", "Close the Gmail tab", "Open the last closed tab")),
+    _card("Inspect mode", "The browser's tools for developers. Say it again to close them.", ("Inspect this page", "Open the console", "Show me the source code of this page", "Show this page in mobile view")),
+    _card("Everything in its menu", "History, downloads, bookmarks, extensions, settings, zoom, print and find. For \"clear my history\", Jarvis opens the browser's window for it, and you press the button yourself.",
+          ("Open my history in Chrome", "Open extensions in Brave", "Bookmark this page", "Find refund on this page", "Hard refresh", "Copy the link of this page")),
+    _card("The page you have open", "Jarvis reads it, and presses what you name. It asks first when a button sends, buys, deletes, signs in or agrees to something. Passwords, card numbers and \"I'm not a robot\" are always yours.",
+          ("What does this page say?", "Sum up this website", "Click on the first link", "Type red kite in the search box on this page")),
+]
+
+_FRIEND = [
+    _card("Feelings in its voice", "Happy, joking, caring, sorry, angry, alarmed or curious: you hear it, and with \"Its mood\" you see it in its colour too. In Settings > How Jarvis speaks, hear each one "
+          "and choose how strong they are.", ("I got the job!", "I'm so tired today", "I slept only four hours again", "Tell me a joke", "आज मन उदास है")),
+    _card("Ask what it would do", "It gives you one recommendation with a reason, not a list. Now and then it adds an idea of its own at the end of an answer.",
+          ("Recommend me a film for tonight", "What should I cook with eggs and tomatoes?", "Should I go out or stay in?")),
+    _card("It speaks up by itself", "A few times a day at most: good morning, time for lunch, a break after two hours, the battery is low, an idea for the evening, and go to bed. You can answer it without "
+          "\"Hey Jarvis\". It keeps quiet in calls, in full-screen films and games, and while its microphone is off; with music on, it only writes.",
+          ("Talk to me more often", "Stop giving me suggestions", "बिना पूछे मत बोलो")),
+    _card("What it goes by", "Only the clock, the battery, and how long ago you touched the keyboard or mouse. It doesn't watch what you do, and none of this leaves the laptop. Settings > General has Never, Sometimes and Often."),
+]
+
 _MAIL = [
     _card("Read your mail", "Jarvis searches Gmail and tells you what matters. Login codes are blanked out, and nothing in your mailbox is changed.",
           ("Do I have any new mails?", "Tell me the last mail I got", "Any unread mail?", "Find the mail about my flight", "Open that one"), key="gmail"),
-    _card("Write a mail", "Jarvis writes it, opens it in Gmail on Comet and asks from which mail ID it should go. Then it reads out who it goes to and sends it only after your yes.",
+    _card("Write a mail", "Say the name. Jarvis looks up the mail ID, writes the mail, opens it in Gmail on Comet, reads out who it goes to and sends it after your yes.",
           ("Mail Rohan that I'll be late", "Reply to that and say yes", "रोहन को मेल करो कि मैं कल नहीं आऊँगा")),
     _card("Send a file along", "Name the file, or what it's about. Jarvis finds it on the laptop, attaches it in Gmail and names it when it asks whether to send. Up to 5 files, 25 MB "
           "together. It never attaches its own key file or programs.",
           ("Mail my resume to Rohan", "Mail the PDF I downloaded last to Rohan", "Attach my timetable to the mail", "रोहन को मेरा रिज़्यूमे मेल करो")),
-    _card("Your mail IDs", "Type them in Settings > Your Gmail. Each must be signed in on Comet. Jarvis never guesses an address: it asks if it doesn't know one."),
+    _card("People and their mail IDs", "On the Notebook page, under People, type in names with their mail IDs, as many as you like. Or tell Jarvis. If it doesn't know someone yet, it asks you once and remembers "
+          "the mail ID after sending. It never guesses one.",
+          ("Rohan's mail ID is rohan@example.com", "What is Priya's mail ID?", "Delete Priya from my contacts", "रोहन का मेल आईडी rohan@example.com है")),
+    _card("The mail ID you send from", "Set it once on the Notebook page, under \"Your mails go from\", and Jarvis doesn't ask any more. For a single mail, name another one. Each must be signed in on Comet.",
+          ("Always send my mails from asha@example.com", "Mail Rohan from my work mail ID that I'm ill")),
 ]
 
 _NOTEBOOK = [
@@ -163,8 +191,8 @@ _APP = [
     _card("Documents", "What Jarvis wrote or changed, and a form to have a new document written.", chip="Ctrl+3"),
     _card("Activity", "Every action Jarvis took, with the time and how it ended.", chip="Ctrl+4"),
     _card("Camera", "The switches for the camera features, and what the camera sees.", chip="Ctrl+5"),
-    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, the desktop pet, Jarvis's colour, your mail IDs and your keys.", chip="Ctrl+6"),
-    _card("Notebook", "What Jarvis remembers for you, and facts about you. Click an entry to change it.", chip="Ctrl+8"),
+    _card("Settings", "The voice, its speed and its feelings, how often it speaks up by itself, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, the desktop pet, Jarvis's colour, your mail IDs and your keys.", chip="Ctrl+6"),
+    _card("Notebook", "What Jarvis remembers for you, facts about you, and your people with their mail IDs. Click an entry to change it.", chip="Ctrl+8"),
     _card("Restart Jarvis", "Closing this window doesn't stop Jarvis: it keeps listening in the background. After you add a key, a bar at the top offers \"Restart Jarvis\". One click is "
           "enough, and the window stays open."),
     _card("The left side", "How busy the laptop is, the microphone, and how much of each free AI limit you've used today."),

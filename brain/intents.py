@@ -10,7 +10,7 @@ from typing import Callable
 
 from stt.phrases import normalise
 from core import look
-from tools import apps
+from tools import apps, browser, win
 from tools.base import Call, Problem, nfc
 from tools.names import SURE, best
 
@@ -205,6 +205,19 @@ _rule(_weather, "(?:(?:whats|what is|hows|how is|tell me|check|show me) )?(?:the
 
 # --- whatever is in front ---
 
+_IN_BROWSER = {"ctrl+t": "new_tab", "ctrl+w": "close_tab", "ctrl+shift+t": "reopen_tab", "ctrl+tab": "next_tab", "ctrl+shift+tab": "previous_tab", "f5": "reload", "alt+left": "back",
+               "alt+right": "forward", "ctrl+plus": "zoom_in", "ctrl+minus": "zoom_out"}
+
+
+def _on_the_page(keys: str) -> Callable:
+    """If you typed it in Jarvis's own app, that one is in front, and the browser behind it is meant."""
+    def make(m, ctx) -> Call:
+        front = win.foreground() if keys in _IN_BROWSER else None
+        mine = front is not None and front.title == "Jarvis" and front.program in ("python", "pythonw")
+        return Call("use_browser", {"action": _IN_BROWSER[keys]}) if mine else Call("press_keys", {"keys": keys})
+    return make
+
+
 for _keys, _phrases in {
     "ctrl+c": ["copy(?: (?:that|this|it))?", "(?:copy|कॉपी) <DO>"], "ctrl+v": ["paste(?: (?:that|this|it|here))?", "(?:paste|पेस्ट) <DO>"], "ctrl+x": ["cut (?:that|this|it)"],
     "ctrl+a": ["select (?:all|everything)", "(?:sab|सब|सब कुछ) (?:select|सेलेक्ट) <DO>"], "ctrl+s": ["save(?: (?:it|this|that|<THE>(?:file|document)))?", "(?:(?:file|फ़ाइल|फाइल) )?(?:save|सेव) <DO>"],
@@ -214,7 +227,7 @@ for _keys, _phrases in {
     "alt+right": ["go forward(?: a page)?"], "ctrl+plus": ["zoom in", "ज़ूम इन(?: <DO>)?"], "ctrl+minus": ["zoom out", "ज़ूम आउट(?: <DO>)?"], "f11": ["(?:go )?full ?screen", "exit full ?screen"],
     "ctrl+home": ["(?:scroll|go) to the top"], "ctrl+end": ["(?:scroll|go) to the (?:bottom|end)"],
 }.items():
-    _rule(Call("press_keys", {"keys": _keys}), *_phrases)
+    _rule(_on_the_page(_keys), *_phrases)
 _rule(Call("mouse", {"action": "scroll_down"}), "(?:scroll|page) down", "(?:(?:neeche|niche|नीचे) )(?:scroll |स्क्रॉल )?(?:<DO>|jao|जाओ)")
 _rule(Call("mouse", {"action": "scroll_up"}), "(?:scroll|page) up", "(?:(?:upar|oopar|ऊपर) )(?:scroll |स्क्रॉल )?(?:<DO>|jao|जाओ)")
 _rule(Call("mouse", {"action": "click"}), "click(?: (?:here|it|this|that))?", "(?:yahan |यहाँ |यहां )?(?:click|क्लिक) <DO>")
@@ -367,6 +380,69 @@ _rule(_feature("all", False), f"(?:turn|switch|shut) off {_ALL_CAM}", f"(?:turn|
 _rule(_camera_off, f"(?:turn|switch) off {_CAM}", f"(?:turn|switch) {_CAM} off", f"(?:stop|close|disable) (?:using )?{_CAM}", f"{_CAM} (?:<OFF>|stop|स्टॉप)(?: <DO>)?", "stop (?:looking(?: at me)?|watching(?: me)?)")
 _rule(_feature("all", True), f"(?:turn|switch) on {_CAM}", f"(?:turn|switch) {_CAM} on", f"(?:start|enable) {_CAM}", f"{_CAM} (?:on|chalu|चालू|ऑन)(?: <DO>)?")
 
+# --- the friend ---
+
+_BYSELF = "(?: (?:by yourself|on your own|unasked|without (?:me )?asking|unless i ask(?: you)?|for no reason))"
+_rule(Call("speak_up", {"how_often": "never"}), "(?:stop|no more)(?: giving(?: me)?| with)? (?:the |your |these )?(?:suggestions?|recommendations?|reminders to rest|advice|ideas)", f"(?:don ?t|do not|stop|never) (?:talk(?:ing)?|speak(?:ing)?|say(?:ing)? (?:anything|something|things))(?: to me)?{_BYSELF}",
+      "only (?:talk|speak)(?: to me)? when i (?:ask|talk|speak|call)(?: (?:to )?you)?", "(?:bina|बिना) (?:pooche|puche|पूछे) (?:mat|मत) (?:bolo|bolna|बोलो|बोलना)")
+_rule(Call("speak_up", {"how_often": "often"}), "(?:talk|speak|chat)(?: to| with)? ?(?:me )?more(?: often)?", "(?:give|make)(?: me)? more (?:suggestions?|recommendations?)", f"(?:talk|speak)(?: to me)?{_BYSELF} more often")
+_rule(Call("speak_up", {"how_often": "sometimes"}), f"(?:talk|speak|say something|chat)(?: to me| with me)?(?: (?:sometimes|now and then|once in a while)){_BYSELF}?", "(?:give|make)(?: me)? (?:suggestions?|recommendations?) (?:sometimes|now and then|once in a while)")
+
+# --- the browser. Before "close ...", and before "open ..." further down ---
+
+_WHICH = "(?P<which>(?:google )?chrome|crome|brave|comet|(?:microsoft )?edge|(?:mozilla )?firefox|opera|vivaldi|क्रोम|ब्रेव|कॉमेट|कोमेट|एज|फ़ायरफ़ॉक्स|फायरफॉक्स|ओपेरा)(?: browser| ब्राउज़र| ब्राउजर)?"
+_PRIV = ("(?:incognito|in cognito|incognitos?|private|in private|inprivate|इनकॉग्निटो|इन्कॉग्निटो|इंकॉग्निटो|इनकोग्निटो|इन्कोग्निटो|प्राइवेट|प्राईवेट)"
+         "(?: (?:mode|window|tab|browser|browsing|page|मोड|विंडो|टैब|ब्राउज़र|ब्राउजर|ब्राउज़िंग))*")
+_IN_IT = f"(?: (?:in|on|of|with|from|using) (?:the |my )?(?:{_WHICH}|(?:web )?browser))?"
+_OPENS = "(?:open|start|launch|go|switch|turn on|show|use|enable|run|get)(?: me)?(?: up)?(?: to| into| in)?(?: a| an| the| my)?(?: new)?"
+
+
+def _browse(action: str) -> Callable:
+    return lambda m, ctx: Call("use_browser", {"action": action} | ({"browser": which} if (which := (m.groupdict().get("which") or "").strip()) else {}))
+
+
+_rule(_browse("private_window"), f"{_OPENS} {_PRIV}{_IN_IT}", f"{_OPENS} {_WHICH} (?:(?:in|on|with|as|into) )?(?:a |an |the )?(?:new )?{_PRIV}", f"(?:new )?{_WHICH} {_PRIV}", f"(?:new |go )?{_PRIV}{_IN_IT}",
+      f"{_WHICH}(?: (?:ka|ke|ki|mein|me|main|ko|का|के|की|में|मे|को|पर))?(?: (?:ek|naya|nayi|new|एक|नया|नई|न्यू))* {_PRIV}(?: (?:mein|me|main|ko|में|मे|को))?(?: <KHOL>)?",
+      f"(?:(?:ek|naya|nayi|एक|नया|नई) )*{_PRIV}(?: (?:mein|me|main|ko|में|मे|को))?(?: {_WHICH}(?: ko| को)?)? <KHOL>")
+_DEV = "(?:inspect(?:or|ion)?(?: (?:element|mode|elements|window|tool|tools|panel))?|(?:the )?(?:developer|dev|web developer) (?:tools?|mode|options?|window|panel)|devtools|इंस्पेक्ट(?: (?:मोड|एलिमेंट|एलीमेंट))?|डेवलपर (?:टूल्?स|मोड))"
+_rule(_browse("inspect"), f"{_OPENS} {_DEV}{_IN_IT}", f"(?:close|exit|leave|quit|turn off|stop|hide) (?:the |my )?{_DEV}{_IN_IT}", f"{_DEV}{_IN_IT}", "inspect (?:this|it|the) ?(?:page|website|site|tab)?",
+      f"(?:{_WHICH}(?: (?:mein|me|main|ka|में|मे|का))? )?{_DEV}(?: (?:mein|me|main|ko|में|मे|को))? (?:<KHOL>|<BAND>|jao|jaao|<DO>|जाओ)")
+_rule(_browse("pick_element"), "inspect (?:an|one|this|that|the) element", "(?:pick|select) an element(?: to inspect)?")
+_rule(_browse("console"), f"{_OPENS} (?:(?:browser|javascript|js|developer|dev|web) )?console{_IN_IT}", "(?:(?:browser|javascript|js) )?(?:console|कंसोल) <KHOL>")
+_rule(_browse("page_source"), "(?:show|view|open|see)(?: me)?(?: the)? (?:page s |pages |page |html |website )?(?:source(?: code)?|html)(?: (?:of|for) (?:this|the) (?:page|site|website))?",
+      "(?:is |इस )?(?:page |पेज )(?:ka |का )(?:source code|source|code|सोर्स कोड|कोड) (?:dikhao|दिखाओ|<KHOL>)")
+_rule(_browse("phone_view"), "(?:show|open|view|see)(?: me)?(?: (?:this|the|it|this page|the page|this site|the site|this website))? (?:in|on|as|like on) (?:a |the )?(?:mobile|phone)(?: (?:view|mode|size|screen))?",
+      "(?:open |switch to |turn on |go to )?(?:the )?(?:mobile|phone|responsive) (?:view|mode)", "(?:mobile|phone|मोबाइल|फ़ोन) (?:view|व्यू) (?:<KHOL>|dikhao|<DO>|दिखाओ)")
+for _action, _what in {"history": "(?:(?:browsing|browser|web|search) )?history|हिस्ट्री|ब्राउज़िंग हिस्ट्री", "downloads": "(?:(?P<which>chrome|brave|comet|edge|firefox|क्रोम|ब्रेव|कॉमेट)|browser|ब्राउज़र)(?: s| ke| के)? (?:downloads|डाउनलोड्?स?)|downloads (?:page|list|tab)",
+                       "bookmarks": "(?:(?:browser|all|all my) )?(?:bookmarks?|favou?rites)(?: (?:page|manager|list))?|बुकमार्क्?स?", "extensions": "(?:(?:browser|chrome|brave|comet|edge) )?(?:extensions?|add ?ons?|plugins?)(?: (?:page|manager|list))?|एक्सटेंशन्?स?",
+                       "settings": "(?P<which>chrome|brave|comet|edge|firefox|opera|vivaldi|क्रोम|ब्रेव|कॉमेट|एज)(?: browser)?(?: s| की| ki)? (?:settings?|preferences|सेटिंग्?स?)|browser (?:settings?|preferences)"}.items():
+    _has = "which" in _what
+    _rule(_browse(_action), f"{_OPENS}(?: all)? (?:{_what}){'' if _has else _IN_IT}", f"(?:{_what})(?: ko| को)? (?:<KHOL>|dikhao|dikha do|दिखाओ|दिखा दो)")
+_rule(_browse("bookmark_page"), "(?:bookmark|star|favou?rite) (?:this|it|the)(?: (?:page|site|website|tab|one))?", "(?:add|save) (?:this|it|the page|this page|this site) (?:to|in|as)(?: a)?(?: my)? (?:bookmarks?|favou?rites)",
+      "(?:(?:ise|isko|is page ko|इसे|इसको|इस पेज को) )?(?:bookmark|बुकमार्क) <DO>")
+_rule(_browse("bookmarks_bar"), "(?:show|hide|toggle)(?: the)? bookmarks? bar")
+_rule(_browse("clear_history"), f"(?:clear|delete|erase|remove|wipe)(?: (?:all|my|the|all my))*(?: (?:browser|browsing|web|search|chrome|brave|comet|edge))? (?:history|data|cache|cookies)(?: and (?:cache|cookies|history))?{_IN_IT}",
+      "(?:(?:browser|browsing|ब्राउज़र) (?:ki |की )?)?(?:history|cache|हिस्ट्री|कैश) (?:clear|delete|saaf|साफ़|साफ|डिलीट|क्लियर) <DO>")
+_rule(_browse("hard_reload"), "(?:hard|force|fully|completely) (?:refresh|reload)(?: (?:it|<THE>(?:page|tab|site)))?", "(?:refresh|reload)(?: (?:it|<THE>(?:page|tab|site)))? (?:without (?:the )?cache|from scratch|completely)")
+_rule(_browse("normal_size"), "(?:reset|undo)(?: the)? zoom", "(?:zoom|page) (?:back )?to (?:normal|100|hundred)(?: percent)?(?: size)?", "(?:normal|actual) (?:zoom|size)")
+_rule(_browse("print"), "print(?: (?:this|it|the|this page|the page|this website))?(?: page)?", "(?:(?:ise|isko|page|इसे|पेज) )?(?:print|प्रिंट) <DO>")
+_rule(_browse("copy_link"), "copy (?:this |the |that )?(?:page s |pages |page |site |website )?(?:link|url|address)(?: (?:of|to) (?:this|the) (?:page|site|website))?", "(?:(?:is page|इस पेज) (?:ka|का) )?(?:link|url|लिंक) (?:copy|कॉपी) <DO>")
+_rule(_browse("new_window"), f"(?:open |start )?(?:a |another )?new (?:{_WHICH}|browser) window", f"(?:open |start )?(?:a |another )?new window (?:in|on|of|with) {_WHICH}", f"{_WHICH}(?: (?:ki|ka|mein|की|का|में))? (?:nayi|naya|new|नई|नयी|नया) (?:window|विंडो) <KHOL>")
+_rule(_browse("new_tab"), f"(?:open |start )?(?:a |another )?new (?:{_WHICH}|browser) tab", f"(?:open |start )?(?:a |another )?new tab (?:in|on|with) {_WHICH}", f"{_WHICH}(?: (?:mein|main|में))? (?:naya|new|नया|न्यू) (?:tab|टैब) <KHOL>")
+
+
+def _to_tab(action: str) -> Callable:
+    def make(m, ctx) -> Call | None:
+        name = m["name"].strip()
+        return None if re.fullmatch(r"(?:next|previous|last|new|other|this|current|the|a|another|first|second|third|old|same|all|every|all the|other)(?: one| other)?", name) else Call("use_browser", {"action": action, "text": name})
+    return make
+
+
+_rule(_to_tab("close_tab"), "close (?:the |my )?(?P<name>.+?) tab", "(?P<name>.+?)(?: (?:wala|wale|ka|वाला|वाले|का))? (?:tab|टैब) <BAND>")
+_rule(lambda m, ctx: Call("open_anything", {"name": browser.named(m["which"]).label}), "(?:open|start|launch|run) (?:the |my )?" + _WHICH.removesuffix("?"), _WHICH.removesuffix("?") + "(?: ko| को)? <KHOL>")
+_rule(_to_tab("go_to_tab"), "(?:go to|switch to|show(?: me)?|open|bring up|take me to)(?: back to)? (?:the |my )?(?P<name>.+?) tab", "(?P<name>.+?)(?: (?:wala|wale|वाला|वाले))? (?:tab|टैब) (?:par|pe|पर|पे) (?:jao|chalo|जाओ|चलो)")
+_rule(lambda m, ctx: Call("use_browser", {"action": "find", "text": m["name"]}), "find (?P<name>.+) on (?:this|the) (?:page|website|site)", "(?:search|look) (?:this|the) (?:page|website|site) for (?P<name>.+)")
+
 _rule(_close, "(?:close|quit|exit|क्लोज़|क्लोज) (?P<name>.+)", "(?P<name>.+?)(?: ko| को)? <BAND>")
 
 _NEWS = "(?:news|headlines|khabar(?:en|ein)?|samachar|ख़बरें|खबरें|ख़बर|खबर|समाचार|न्यूज़|न्यूज)"
@@ -444,7 +520,26 @@ def _note(m, ctx) -> Call:
     return Call("take_note", {"text": m["text"].strip()[:1].upper() + m["text"].strip()[1:]})
 
 
-for _make, _patterns in ((_open, (
+def _site_in(m, ctx) -> Call | None:
+    """ "Open YouTube in incognito", "search for cheap flights in Brave"."""
+    g = m.groupdict()
+    what, which = re.sub(r"^(?:the |my )?(?:website|site) ", "", m["q"].strip(" ,\"'“”")), (g.get("which") or g.get("which2") or "").strip()
+    if not what or len(what) > 120 or _OWN_FILES.search(what) or re.fullmatch(r"(?:a |an |the )?(?:new |another )*(?:tab|window|page|it|this|that|this page|that page)", what, re.I):
+        return None
+    if re.search(r"\b(?:and|then|aur|phir)\b", what, re.I) and not re.match(r"search|google", m[0], re.I):
+        return None   # more than one thing: for the AI
+    return Call("use_browser", {"action": "private_window" if g.get("private") else "open", "text": what} | ({"browser": which} if which else {}))
+
+
+_WH, _WH2 = _WHICH.replace("(?P<which>", "(?P<which>"), _WHICH.replace("(?P<which>", "(?P<which2>")
+_PRIV_ = f"(?P<private>{_PRIV})"
+
+for _make, _patterns in ((_site_in, (
+        rf"(?:open|launch|visit|go to|search(?: for)?|google|show me|play|watch) (?P<q>.+?) (?:in|on|using|with) (?:an? |the |my )?(?:new )?(?:{_WH}(?: s)? )?{_PRIV_}(?: (?:in|on|of|with) (?:the |my )?{_WH2})?",
+        rf"(?:open|launch|visit|go to|search(?: for)?|google|show me) (?P<q>.+?) (?:in|on|using|with) (?:the |my )?{_WH}",
+        rf"(?P<q>.+?)(?: (?:ko|को))? (?:{_WH} (?:mein |me |ke |में |के )?)?{_PRIV_}(?: (?:mein|me|main|में|मे))? (?:<KHOL>|search karo|सर्च करो)",
+        rf"(?P<q>.+?)(?: (?:ko|को))? {_WH} (?:mein|me|main|par|pe|में|मे|पर|पे) (?:<KHOL>|search karo|सर्च करो)",
+        rf"{_WH} (?:mein|me|main|par|pe|में|मे|पर|पे) (?P<q>.+?)(?: (?:ko|को))? (?:<KHOL>|search karo|सर्च करो)")), (_open, (
         r"(?:open|launch|start|run|fire up|bring up|ओपन)(?: up)? (?P<name>.+)", r"(?:go to|switch to|take me to|visit|show me) (?P<name>.+)",
         r"(?P<name>.+?)(?: ko| को)? <KHOL>")), (_remember, (
         r"(?:remember|keep in mind|do ?n[o']?t forget)(?: that| this)?[:,]? (?P<fact>.+)", r"(?:yaad rakhna|yaad rakho|yaad rakh lo|yaad kar lo|याद रखना|याद रखो|याद रख लो|याद कर लो)(?: ki| कि)?[:,]? (?P<fact>.+)",

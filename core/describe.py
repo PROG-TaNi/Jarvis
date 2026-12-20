@@ -17,7 +17,11 @@ _ICONS = {"open_anything": "open", "window": "window", "list_windows": "window",
           "media": "media", "play_music": "media", "wifi": "wifi", "computer_status": "health", "screenshot": "camera", "power": "power", "clock": "clock",
           "timer": "timer", "search_web": "globe", "look_up": "globe", "listen_to": "mic", "weather": "weather", "check_mail": "read", "read_mail": "read", "show_mail": "open", "write_mail": "edit", "attach_files": "doc", "mail_from": "open", "send_mail": "globe", "answered": "chat", "startup": "power",
           "shutdown": "power", "kill_switch": "stop", "look": "eye", "who_is_there": "face", "take_photo": "camera", "learn_face": "face",
-          "camera_feature": "eye", "hand_control": "hand", "greeted": "face"}
+          "camera_feature": "eye", "hand_control": "hand", "greeted": "face", "use_browser": "globe", "read_web_page": "read", "press_on_page": "mouse", "save_person": "note", "people": "read",
+          "forget_person": "trash", "mail_to": "edit", "usual_mail_id": "edit", "speak_up": "chat", "spoke_up": "chat"}
+_BROWSER = {"open": "Open a page in", "private_window": "Open a private window in", "new_window": "New window in", "new_tab": "New tab in", "close_tab": "Close a tab in", "reopen_tab": "Reopen a tab in",
+            "next_tab": "Next tab in", "previous_tab": "Previous tab in", "go_to_tab": "Go to a tab in", "inspect": "Inspect mode in", "console": "Console in", "page_source": "Page source in", "phone_view": "Phone view in",
+            "history": "History in", "downloads": "Downloads in", "bookmarks": "Bookmarks in", "extensions": "Extensions in", "settings": "Settings of", "clear_history": "Clear the history of", "find": "Find on the page in"}
 _FEATURES = {"greet": "Greet you when you sit down", "lock": "Lock when you leave", "pause": "Pause when you look away", "hands": "Hand control",
              "all": "All camera features"}
 
@@ -56,6 +60,20 @@ def label(action: str, a: dict[str, Any] | None = None) -> str:
         return "Show the desktop pet" if a.get("show", True) not in (False, "false") else "Hide the desktop pet"
     if action == "jarvis_colour":
         return f"Change Jarvis's colour to {a['colour']}" if a.get("colour") else f"Jarvis's colour follows {'its mood' if a.get('follow') == 'mood' else 'the time of day'}"
+    if action == "use_browser":
+        what = str(a.get("action", ""))
+        return f"{_BROWSER.get(what) or what.replace('_', ' ').capitalize() + ' in'} {str(a.get('browser') or '').title() or 'the browser'}"
+    if action == "read_web_page":
+        return "Read the open web page"
+    if action == "press_on_page":
+        return f"{'Type into' if a.get('text') else 'Press'} {name or 'something'} on the page"
+    if action in ("save_person", "people", "forget_person", "mail_to", "usual_mail_id"):
+        return {"save_person": "Save a mail ID", "people": "Look at your people", "forget_person": "Delete a person from your list", "mail_to": "Use this mail ID", "usual_mail_id": "Change the mail ID you send from"}[action]
+    if action == "speak_up":
+        return f"Speak up by itself: {a.get('how_often', '')}"
+    if action == "spoke_up":
+        return {"morning": "Said good morning", "late": "Said it's late", "very_late": "Told you to go to bed", "long": "Suggested a break", "lunch": "Asked about lunch", "evening": "Had an idea for the evening",
+                "battery": "Said the battery is low"}.get(str(a.get("about")), "Said something by itself")
     if action == "make_resume":
         return "Make a resume for a job"
     if action == "write_document":
