@@ -410,7 +410,7 @@ def test_the_ai_gets_small_clear_schemas():
     import json
     everything = toolbox.schemas(set(toolbox.GROUPS))
     assert {t["function"]["name"] for t in everything} == set(TOOLS) - toolbox._FOR_JARVIS_ONLY
-    assert len(json.dumps(everything)) < 16800
+    assert len(json.dumps(everything)) < 18500
     for s in everything:
         f = s["function"]
         assert f["description"] and len(f["name"]) <= 64 and f["parameters"]["type"] == "object"

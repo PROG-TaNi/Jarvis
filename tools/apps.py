@@ -285,6 +285,15 @@ def jarvis_app(ctx, show: bool = True) -> Result:
     return Result(("Here it is.", "यह रहा।") if show else ("Closed it.", "बंद कर दिया।"))
 
 
+@tool("Show or hide Jarvis's desktop pet, the golden orb that floats on the screen.", final=True, wanted=r"pet|orb|पेट|ऑर्ब", show="false = hide it",
+      ask=lambda args: ("Show my desktop pet?", "डेस्कटॉप पेट दिखाऊँ?") if args.get("show", True) else ("Hide my desktop pet?", "डेस्कटॉप पेट छुपाऊँ?"))
+def desktop_pet(ctx, show: bool = True) -> Result:
+    if ctx.settings is None:
+        raise Problem("my desktop pet only works in voice mode", "डेस्कटॉप पेट सिर्फ़ आवाज़ वाले मोड में चलता है")
+    ctx.settings.change("app.pet", show)
+    return Result(("Here I am. Put me wherever you like.", "लो, आ गए। जहाँ चाहो वहाँ रख दो।") if show else ("Okay, I'm out of the way.", "ठीक है, हट गए।"))
+
+
 @tool("List the open windows.", acts=False)
 def list_windows(ctx) -> Result:
     open_now = win.windows()

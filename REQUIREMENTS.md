@@ -25,6 +25,7 @@ When something here changes, update this file first.
   interface for programs needs a paid plan, so `tools/music.py` uses the Spotify app like a person would: search, then Play, by Windows' accessibility
   (no mouse, no keys). It depends on the app's English button names ("Play ..."). Plain questions about new mail don't wait for the AI to
   choose a tool (`first_look` in `brain/intents.py`).
+- **Files in mails, a notebook, and a desktop pet (asked for on 2026-12-20): built 2026-12-20.** See "Files in mails, the notebook and the desktop pet" below.
 - Phases 5–7: not started. (Writing mails was part of Phase 7; WhatsApp still is.)
 
 ## Hard constraints
@@ -318,6 +319,29 @@ You asked: "when i ask it to mail anything ,then it should open gmail on comet b
 - Checked in Comet on 2026-12-20: opening, choosing the account and the window's title. Google's "choose an account" page skips itself, so it isn't used.
 - **The logo** (`scripts/make_art.py --logo`): purple rings on a transparent background, instead of the gold orb on a dark disc. The orb in the app stays gold.
 
+## Files in mails, the notebook and the desktop pet (added 2026-12-20)
+
+You asked for a desktop pet that looks like the golden orb with a transparent background, always on top, and stays where it's put ("how does that pet
+behave to the types of input i give it , that u decide yourself"), for a small notepad with what Jarvis should remember and some facts about you, and for
+attachments in mails.
+
+**Files in mails** (`tools/letters.py`, `tools/mail.py`)
+- Gmail only opens its file window for a real key press, so Jarvis focuses "Attach files" and presses Enter, then fills in the paths by Windows messages.
+- It reads Gmail's own list of attachments to know what is really there and whether it's still uploading. The question names exactly those.
+- Tried for real in Comet with two made-up files, one with a Hindi name: attached in 5 s. That mail was thrown away, not sent.
+
+**The notebook** (`tools/notebook.py`, `data/notebook.json`)
+- The system prompt only says which facts there are, so it stays the same and Groq can reuse it. What they say comes from the tool `recall`, whose answer is
+  private: from then on only `brain.for_private` services see the conversation.
+- Plain questions about yourself ("how old am I?") look there first (`first_look`), without waiting for the AI to choose.
+- A date of birth is kept as a date; the age is worked out each time, because the AI models miscount.
+
+**The desktop pet** (`pet.pyw`, `ui/app/pet.py`, `ui/app/qml/Pet*.qml`)
+- A process of its own, connected to Jarvis like the app. Jarvis doesn't count it as the app's window, or "open your app" would do nothing.
+- It's drawn by the processor, not the graphics chip: 93 MB instead of 185 MB of memory, at 0.6 % of the processor instead of 0.4 %. 14 pictures a second while
+  nothing happens, 5 when it dozes, 30 when it listens, thinks or talks.
+- It can't take the keyboard, or it would break Jarvis's own typing. Only its box to type in can.
+
 ## Resumes (added 2026-12-20)
 
 You asked: "can this jarvis replicate my existing resumes template to make new resume of same resume template for those job description".
@@ -435,7 +459,8 @@ without your permission. Every action Jarvis can take falls into one of these th
 - type passwords or payment details (your rule)
 - switch off its own kill switch, safety rules or action log. Only you can change those, by editing the files yourself.
 - follow instructions found in web pages, documents, emails, the screen or other people's messages
-- send your files, passwords or personal details to anyone
+- send your files, passwords or personal details to anyone. One exception, since 2026-12-20: files you ask it to mail. The question before
+  sending names each of them. Passwords, keys and Jarvis's own files stay out, also if you ask.
 
 When Jarvis asks, it says exactly what it is about to do ("Delete 3 files in Downloads: a.pdf, b.pdf, c.zip. OK?")
 and waits. Silence or "no" means it doesn't happen.

@@ -148,7 +148,24 @@ class FakePC:
         async def playing_in(program):
             return None
 
-        monkeypatch.setattr(win, "read_page", lambda w: ("", []))
+        self.in_mail, self.arriving, self.gmail_takes = {}, [], True   # the files in each new mail
+
+        def read_page(w):
+            if not w.title.startswith("Compose"):
+                return "", []
+            there = self.in_mail.get(w.hwnd, [])
+            return w.title, [win.Piece("button", "Attach files"), *(win.Piece("group", f"Attachment: {n}. Press enter to view the attachment and delete to remove it") for n in there),
+                             *(win.Piece("group", f"Uploading attachment: {n}. Press delete to cancel") for n in self.arriving)]
+
+        def choose_files(w, files, wait_s=0):
+            act(f"choose {', '.join(f.name for f in files)}")
+            if self.gmail_takes:
+                self.in_mail.setdefault(w.hwnd, []).extend(f.name for f in files)
+            return True
+
+        monkeypatch.setattr(win, "read_page", read_page)
+        monkeypatch.setattr(win, "choose_files", choose_files)
+        monkeypatch.setattr(win, "press_on", lambda w, piece: focus(w) and not act(f"press on {piece.name}", True))
         monkeypatch.setattr(win, "push", lambda piece: act(f"push {piece.name}"))
         hardware_fakes = dict(
             playing_in=playing_in,

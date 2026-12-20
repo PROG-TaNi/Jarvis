@@ -31,6 +31,11 @@ def start_app() -> subprocess.Popen:
     return subprocess.Popen([str(pythonw()), str(ROOT / "app.pyw")], cwd=ROOT, creationflags=_QUIET, close_fds=True)
 
 
+def start_pet() -> subprocess.Popen:
+    """The desktop pet. If there is one already, that one says hello."""
+    return subprocess.Popen([str(pythonw()), str(ROOT / "pet.pyw")], cwd=ROOT, creationflags=_QUIET, close_fds=True)
+
+
 # --- shortcuts ----------------------------------------------------------------------------------------
 
 def _start_menu() -> Path:

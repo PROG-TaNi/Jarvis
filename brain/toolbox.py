@@ -9,7 +9,7 @@ import re
 import unicodedata
 from typing import Iterable
 
-from tools import apps, camera, files, hands, mail, music, recordings, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
+from tools import apps, camera, files, hands, mail, music, notebook, recordings, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
 from tools.base import TOOLS, Call
 
 GROUPS = {
@@ -17,6 +17,7 @@ GROUPS = {
     "files": "find, read, write and change files; notes",
     "web": "look things up on the internet (news, prices, scores, any fact), web search, weather",
     "mail": "search and read the user's Gmail, write and send mails",
+    "notebook": "remember something for the user, or look up or forget what they told you about themselves",
     "music": "play a song, artist, album or playlist in Spotify",
     "system": "volume, brightness, media, Wi-Fi, battery and speed, screenshot, lock, sleep, shut down",
     "hands": "type, press keys, click, scroll, clipboard, dictation",
@@ -30,10 +31,10 @@ GROUPS = {
 # Words that suggest a group, in English, Hinglish and Hindi.
 _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) for name, pattern in {
     "apps": r"""\b(open|launch|start|run|close|quit|exit|switch|go\ to|visit|show|bring|play|watch|window|tab|apps?|program|website|site|browser
-        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|folder|khol|band\ kar|chalu|chala|dikha)|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
+        |minimi|maximi|snap|full\ ?screen|(on|to)\ the\ (left|right)|side\ by\ side|desktop|pet|orb|folder|khol|band\ kar|chalu|chala|dikha)|खोल|बंद|चालू|चला|दिखा|विंडो|ऐप|टैब|फ़?फ?ोल्डर""",
     "files": r"""\b(files?|folders?|documents?|docs?|pdfs?|word|excel|spreadsheets?|sheets?|presentations?|slides?|ppt|notes?|lists?|resume|cv|reports?|essays?
         |letters?|applications?|assignments?|photos?|pictures?|images?|videos?|downloads?|downloaded|read|summar\w*|find|search|where|locate|edit|change|fix|typos?|correct|add
-        |write|save|create|make|draft|undo|lease|contracts?|agreements?|invoices?|bills?|rename|replace|translate|likh\w*|padh\w*|dhoo?ndh?\w*|bana\w*|bada?l\w*|jod\w*)\b
+        |write|save|create|make|draft|undo|lease|contracts?|agreements?|invoices?|bills?|rename|replace|translate|likh\w*|padh\w*|dhoo?ndh?\w*|bana\w*|bada?l\w*|jod\w*|attach\w*)\b
         |फ़ाइल|फाइल|फ़ोल्डर|फोल्डर|नोट|लिख|पढ़|पढ|ढूँढ|ढूंढ|खोज|बना|बदल|जोड़|सेव|लिस्ट""",
     "web": r"""\b(search|google|look\ up|look\ it\ up|online|internet|web|website|weather|temperature|rain\w*|umbrella|forecast|sunny|hot|cold|degrees|buy|order|prices?
         |costs?|news|headlines|latest|current(ly)?|recent(ly)?|scores?|match(es)?|won|winn?(er|ing|s)?|result|released?|launch\w*|rates?|stocks?|shares?|gold|petrol|dollars?|rupees?
@@ -46,8 +47,9 @@ _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) f
         |वॉल्यूम|वॉल्युम|आवाज़|आवाज|म्यूट|ब्राइटनेस|रोशनी|गाना|गाने|म्यूज़िक|म्यूजिक|वाई|बैटरी|चार्ज|स्क्रीनशॉट|लॉक|स्लीप|बंद|चालू|रीस्टार्ट|सुनाई|धीमा|तेज़""",
     "hands": r"""\b(type|typing|write|press|hit|keys?|shortcut|click|scroll|mouse|cursor|pointer|clipboard|copy|copied|paste|cut|select\w*|highlight\w*|dictat\w*|enter|save|reply
         |fill|likh\w*|daba\w*)\b|टाइप|लिख|दबा|क्लिक|स्क्रॉल|माउस|कॉपी|पेस्ट|सेलेक्ट|डिक्टेशन""",
-    "mail": r"""\b(e-?\s?mails?|g?mails?|inbox|unread|otp|send|bhej\w*)\b|मेल|भेज|इनबॉक्स|ओटीपी""",
+    "mail": r"""\b(e-?\s?mails?|g?mails?|inbox|unread|otp|send|bhej\w*|attach\w*)\b|मेल|भेज|इनबॉक्स|ओटीपी|अटैच""",
     "music": r"""\b(play|plays|playing|songs?|music|spotify|albums?|playlists?|singers?|listen\ to|gaa?n[ae]|baja\w*|suna\ ?do|sunao)\b|गाना|गाने|बजा|चलाओ|स्पॉ?टि|संगीत|म्यूज़िक|म्यूजिक""",
+    "notebook": r"""\b(remember\w*|forget|forgot|notebook|about\ me|how\ old|(did|am|was)\ i|(my|i)\ (name|am|was|did|live|work|stud\w*|birthday|college)|my\ (age|birthday|name|college|degree)|yaad|bhool\w*|mera|meri|mere)\b|याद|भूल|नोटबुक|मेरा|मेरी|मेरे""",
     "timers": r"""\b(timers?|alarms?|remind\w*|minutes?|hours?|seconds?|wake\ me|countdown|(long|much\ time|time)\ (is\ )?left|yaad)\b|टाइमर|अलार्म|मिनट|घंट|सेकंड|याद""",
     "writer": r"""\b(write|draft|compose|likh\w*)\b|\b(essays?|articles?|stor(y|ies)|speech|blog|proposal)\b
         |\b(make|create|prepare|generate|bana\w*)\b.{0,25}\b(documents?|docs?|reports?|letters?|notes|plan|summary)\b|लिख|निबंध|लेख|रिपोर्ट बना|डॉक्यूमेंट बना""",

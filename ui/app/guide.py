@@ -32,6 +32,9 @@ def sections(cfg) -> list[dict]:
          "job that isn't in your resume.", _RESUME),
         ("internet", "Internet", "globe", "Jarvis looks up facts and tells you the answer, or opens the search so you can look around yourself.", _INTERNET),
         ("mail", "Gmail", "send", "Jarvis can search and read your Gmail, and write mails in Gmail on Comet. It never sends one without your yes.", _MAIL),
+        ("notebook", "Notebook", "note", "Tell Jarvis what it should remember, and facts about you. It stays on this laptop, and you can read and change all of it on the "
+         "Notebook page.", _NOTEBOOK),
+        ("pet", "Desktop pet", "spark", "The golden orb as a small companion on your desktop, on top of all windows. It works with this app closed.", _PET),
         ("recordings", "Recordings", "mic", "Voice notes, lectures and meetings: Jarvis listens to the file and tells you what's in it.", _RECORDINGS),
         ("camera", "Camera", "camera", "Everything here is off until you switch it on. The light next to the camera shows when it's on.", _CAMERA),
         ("app", "This app", "app", "You don't need the app open: Jarvis also works without it. This is what each page is for.", _APP),
@@ -108,8 +111,30 @@ _MAIL = [
           ("Do I have any new mails?", "Tell me the last mail I got", "Any unread mail?", "Find the mail about my flight", "Open that one"), key="gmail"),
     _card("Write a mail", "Jarvis writes it, opens it in Gmail on Comet and asks from which mail ID it should go. Then it reads out who it goes to and sends it only after your yes.",
           ("Mail Rohan that I'll be late", "Reply to that and say yes", "रोहन को मेल करो कि मैं कल नहीं आऊँगा")),
-    _card("Your mail IDs", "Type them in Settings > Your Gmail. Each must be signed in on Comet. Jarvis never guesses an address: it asks if it doesn't know one. Add "
-          "attachments yourself before you say \"send it\"."),
+    _card("Send a file along", "Name the file, or what it's about. Jarvis finds it on the laptop, attaches it in Gmail and names it when it asks whether to send. Up to 5 files, 25 MB "
+          "together. It never attaches its own key file or programs.",
+          ("Mail my resume to Rohan", "Mail the PDF I downloaded last to Rohan", "Attach my timetable to the mail", "रोहन को मेरा रिज़्यूमे मेल करो")),
+    _card("Your mail IDs", "Type them in Settings > Your Gmail. Each must be signed in on Comet. Jarvis never guesses an address: it asks if it doesn't know one."),
+]
+
+_NOTEBOOK = [
+    _card("Remember something", "Say \"remember that\" and the rest. Saying a fact about yourself again replaces the old one.",
+          ("Remember that the spare key is with Rohan", "Remember my birthday is 14 June 2001", "याद रखो कि गाड़ी की चाबी दराज़ में है")),
+    _card("Ask for it later", "Jarvis looks in the notebook by itself when your question is about you or something you told it.",
+          ("How old am I?", "Which college did I go to?", "What did I ask you to remember?", "मेरा जन्मदिन कब है?")),
+    _card("Change or delete", "On the Notebook page, click an entry to change it, or the bin to delete it. By voice, Jarvis asks before it deletes one.", ("Forget where the spare key is",)),
+    _card("Who sees it", "The notebook is a file on this laptop. Only when a question needs it do its entries go to Groq or Cloudflare with your question, and never to Gemini or OpenRouter. "
+          "Passwords, PINs and card numbers are refused."),
+]
+
+_PET = [
+    _card("Switch it on", "By voice, in Settings > General, or with a right-click on Jarvis's icon by the clock. It then comes back every time Jarvis starts, where you left it.",
+          ("Show the desktop pet", "Hide the desktop pet", "डेस्कटॉप पेट दिखाओ")),
+    _card("What you can do with it", "Drag it: it stays where you drop it. Mouse wheel: bigger or smaller. Right-click: its menu.", steps=(
+        "Click it to talk, without \"Hey Jarvis\". If Jarvis is asleep, this wakes it.", "Double-click it to type.",
+        "Drop a file on it. It asks what to do: summarise it, mail it, or whatever you type.", "Move the mouse to and fro over it. It likes that.")),
+    _card("What it shows you", "Its bright eye follows your mouse. Blue ring and bars: it's listening. Violet: it's thinking. Gold bars: it's talking, with the words above it. Gold ring and hops: it "
+          "needs your yes or no. A hop with a tick: done. A shake: that didn't work. A blue arc: how much of a timer is left. Dim with z's: Jarvis isn't running."),
 ]
 
 _RECORDINGS = [
@@ -135,7 +160,8 @@ _APP = [
     _card("Documents", "What Jarvis wrote or changed, and a form to have a new document written.", chip="Ctrl+3"),
     _card("Activity", "Every action Jarvis took, with the time and how it ended.", chip="Ctrl+4"),
     _card("Camera", "The switches for the camera features, and what the camera sees.", chip="Ctrl+5"),
-    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, your mail IDs and your keys.", chip="Ctrl+6"),
+    _card("Settings", "The voice and its speed, how easily \"Hey Jarvis\" wakes it, your name, start with Windows, the desktop pet, your mail IDs and your keys.", chip="Ctrl+6"),
+    _card("Notebook", "What Jarvis remembers for you, and facts about you. Click an entry to change it.", chip="Ctrl+8"),
     _card("Restart Jarvis", "Closing this window doesn't stop Jarvis: it keeps listening in the background. After you add a key, a bar at the top offers \"Restart Jarvis\". One click is "
           "enough, and the window stays open."),
     _card("The left side", "How busy the laptop is, the microphone, and how much of each free AI limit you've used today."),

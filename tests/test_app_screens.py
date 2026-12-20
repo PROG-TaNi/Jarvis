@@ -16,7 +16,8 @@ from core.paths import ROOT
     ["--page", "settings", "--asleep", "--size", "1040x660"],
     ["--page", "camera", "--state", "idle", "--outdated"],
     ["--page", "guide", "--section", "keys", "--size", "1040x660"],
-], ids=["home", "tasks-asking", "settings-asleep-small", "camera", "guide-small"])
+    ["--page", "notebook", "--size", "1040x660"],
+], ids=["home", "tasks-asking", "settings-asleep-small", "camera", "guide-small", "notebook-small"])
 def test_the_app_draws_without_warnings(tmp_path, args):
     picture = tmp_path / "app.png"
     run = subprocess.run([sys.executable, str(ROOT / "app.pyw"), "--preview", str(picture), *args],

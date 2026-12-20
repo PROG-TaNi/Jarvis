@@ -79,7 +79,7 @@ class Agent:
                     self._chat.jarvis_said(_line(r, hindi).strip())
                     return
         groups = toolbox.groups_for(text) | toolbox.groups_of(self._chat.tools_used_lately())
-        system, around = system_prompt(self._cfg), situation(uncertain=uncertain, language=language)
+        system, around = system_prompt(self._cfg, self._gate.context.notebook.contents()), situation(uncertain=uncertain, language=language)
         did: list[Call] = list(first)
         told = ""   # ready-made lines that you have heard this turn
         for n in range(self.STEPS):

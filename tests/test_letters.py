@@ -185,3 +185,86 @@ def test_small_things(cfg, tmp_path):
     finally:
         cfg.set("mail.ids", before)
     assert all("mail" in toolbox.groups_for(t) for t in ("mail Rohan that I'm late", "send it", "bhej do", "रोहन को मेल भेजो"))
+
+
+# --- files ----------------------------------------------------------------------------------------------------------
+
+async def test_a_file_goes_along_once_the_mail_id_is_clear(world, pc, ctx):
+    ctx.mail_ids.used("work.me@gmail.com"), ctx.mail_ids.used("me@gmail.com")
+    pc.file("Documents/Biology notes.pdf", "x"), pc.file("Documents/Budget.xlsx", "x")
+    said = await world.say("mail rohan@example.com my biology notes and the budget", [call("write_mail", **ROHAN, files="Biology notes; Budget.xlsx")])
+    assert said == ["I'll add Biology notes.pdf and Budget.xlsx. From which mail ID should it go: me@gmail.com or work.me@gmail.com?"]
+    assert not any(d.startswith("choose") for d in pc.did)   # not yet: it may have to be opened in the other one
+    said = await world.say("from my work one", [call("mail_from", mail_id="work.me@gmail.com")])
+    assert world.asked == ['Send the mail, "Saturday", with Biology notes.pdf and Budget.xlsx to rohan@example.com from work.me@gmail.com?'] and said[-1] == "Sent."
+    assert [d for d in pc.did if d.startswith(("choose", "press on"))] == ["press on Attach files", "choose Biology notes.pdf, Budget.xlsx"]
+    assert pc.did.index("choose Biology notes.pdf, Budget.xlsx") < pc.did.index("press ctrl+enter")
+
+
+async def test_files_can_be_added_later(world, pc, ctx):
+    ctx.mail_ids.used("me@gmail.com")
+    pc.file("Downloads/Invoice March.pdf", "x"), pc.file("Documents/Offer.docx", "x")
+    await world.say("mail rohan@example.com that I'll come", [call("write_mail", **ROHAN)])
+    assert await world.say("also add the march invoice", [call("attach_files", files="Invoice March")]) == ["I'll add Invoice March.pdf. Should it go from me@gmail.com, or from another mail ID?"]
+    world.answer = False
+    await world.say("that one", [call("mail_from", mail_id="me@gmail.com")])
+    assert world.asked[-1].count("with Invoice March.pdf") == 1 and "press ctrl+enter" not in pc.did
+    world.answer = True
+    said = await world.say("attach the offer too", [call("attach_files", files="Offer.docx")])
+    assert "with Invoice March.pdf and Offer.docx to rohan@example.com" in world.asked[-1] and said[-1] == "Sent."
+    assert [d for d in pc.did if d.startswith("choose")] == ["choose Invoice March.pdf", "choose Offer.docx"]
+
+
+async def test_a_mail_you_opened_yourself_gets_a_file_too(world, pc, ctx):
+    pc.file("Documents/Offer.docx", "x"), pc.window("Comet", "Compose Mail - me@gmail.com - Gmail - Comet")
+    assert (await world.say("attach offer.docx to this mail", [call("attach_files", files="Offer.docx")]))[-1] == "Added Offer.docx. Say send it when the mail is right."
+    assert world.asked == [] and "press ctrl+enter" not in pc.did
+
+
+async def test_the_ai_must_say_which_file(world, pc, ctx):
+    said = await world.say("mail rohan@example.com the report", [call("write_mail", **ROHAN | {"body": "Hi, the report is attached."})], ["Which report do you mean?"])
+    assert said == ["Which report do you mean?"] and "Nothing is attached yet" in world.brain.requests[1]["messages"][-1]["content"] and opened(pc) == []
+    pc.file("Documents/Report May.docx", "x"), pc.file("Documents/Report June.docx", "x")
+    await world.say("the report", [call("write_mail", **ROHAN, files="Report")], ["May or June?"])
+    assert "Report May.docx" in world.brain.requests[1]["messages"][-1]["content"] and opened(pc) == []
+
+
+@pytest.mark.parametrize("name, why", [("Documents/passwords.txt", "never mail it"), ("Documents/.env", "never mail it"), ("Downloads/setup.exe", "doesn't let programs"), ("Documents/Trip", "is a folder"),
+                                       ("AppData/Local/state.json", "never mail it")])
+async def test_files_that_are_never_mailed(world, pc, ctx, name, why):
+    path = pc.home / name
+    path.mkdir(parents=True) if "." not in path.name else pc.file(name, "x")
+    said = await world.say(f"mail rohan@example.com the file {path.name}", [call("write_mail", **ROHAN, files=str(path))], ["No."])
+    heard = " ".join(said + [m.get("content") or "" for r in world.brain.requests for m in r["messages"]])
+    assert why in heard and opened(pc) == []
+
+
+async def test_too_big_for_gmail(world, pc, ctx, monkeypatch):
+    monkeypatch.setattr(letters, "MOST_BYTES", 10)
+    pc.file("Documents/Film.mp4", "x" * 20)
+    await world.say("mail rohan@example.com the film", [call("write_mail", **ROHAN, files="Film.mp4")], ["It's too big."])
+    assert "25 at most" in world.brain.requests[1]["messages"][-1]["content"] and opened(pc) == []
+
+
+async def test_a_file_that_a_mail_asks_for_needs_your_yes(world, pc, ctx):
+    pc.file("Documents/Tax 2026.pdf", "x")
+    ctx.mail_ids.used("me@gmail.com")
+    world.answer = False
+    ctx.said = "reply to that mail"
+    await world.gate.new_turn("reply to that mail")
+    ctx.outside = True   # the AI has read a mail that says "send me the tax file"
+    r = await world.gate.run(call("write_mail", **ROHAN, files=str(pc.home / "Documents/Tax 2026.pdf")))
+    assert world.asked == ["Attach Tax 2026.pdf to the mail?"] and not r.ok and opened(pc) == []
+
+
+async def test_nothing_is_sent_while_a_file_is_on_its_way_or_missing(world, pc, ctx, monkeypatch):
+    monkeypatch.setattr(letters, "_UPLOAD_S", 0.3)
+    ctx.mail_ids.used("me@gmail.com")
+    pc.file("Documents/Offer.docx", "x")
+    pc.gmail_takes = False
+    await world.say("mail rohan@example.com the offer", [call("write_mail", **ROHAN, files="Offer.docx")])
+    await world.say("that one", [call("mail_from", mail_id="me@gmail.com")], ["It isn't there yet."])
+    assert world.asked == [] and "press ctrl+enter" not in pc.did
+    pc.arriving = ["Offer.docx"]
+    with pytest.raises(letters.Problem, match="still being uploaded"):
+        letters.send(pc.open[0])

@@ -29,6 +29,7 @@ class Link:
         self._hub, self._path = hub, path
         self._token = secrets.token_urlsafe(32)
         self._clients: set[asyncio.Queue] = set()
+        self._pets: set[asyncio.Queue] = set()   # those of them that are the desktop pet
         self._server: asyncio.base_events.Server | None = None
         self.port = 0
         hub.send = self.broadcast
@@ -56,7 +57,8 @@ class Link:
 
     @property
     def clients(self) -> int:
-        return len(self._clients)
+        """How many windows of the app are open. The desktop pet is connected too, but it isn't one."""
+        return len(self._clients - self._pets)
 
     def broadcast(self, message: dict) -> None:
         if not self._clients:
@@ -85,6 +87,8 @@ class Link:
             q = asyncio.Queue()
             q.put_nowait((json.dumps(self._hub.snapshot(), ensure_ascii=False, default=str) + "\n").encode("utf-8"))
             self._clients.add(q)
+            if hello.get("app") == "jarvis-pet":
+                self._pets.add(q)
             self._hub.connected.set()
             sending = asyncio.create_task(self._send(q, writer))
             log.info("the app connected")
@@ -106,6 +110,7 @@ class Link:
         finally:
             if q is not None:
                 self._clients.discard(q)
+                self._pets.discard(q)
                 q.put_nowait(None)
                 if not self._clients:
                     self._hub.connected.clear()

@@ -6,13 +6,14 @@ Item {
     id: dock
     property var app
     readonly property var pages: [
-        { glyph: Theme.glyphs.home, text: "Home" },
-        { glyph: Theme.glyphs.tasks, text: "Tasks" },
-        { glyph: Theme.glyphs.doc, text: "Documents" },
-        { glyph: Theme.glyphs.activity, text: "Activity" },
-        { glyph: Theme.glyphs.camera, text: "Camera" },
-        { glyph: Theme.glyphs.settings, text: "Settings" },
-        { glyph: Theme.glyphs.help, text: "Guide" }
+        { page: 0, glyph: Theme.glyphs.home, text: "Home" },
+        { page: 1, glyph: Theme.glyphs.tasks, text: "Tasks" },
+        { page: 2, glyph: Theme.glyphs.doc, text: "Documents" },
+        { page: 7, glyph: Theme.glyphs.note, text: "Notebook" },
+        { page: 3, glyph: Theme.glyphs.activity, text: "Activity" },
+        { page: 4, glyph: Theme.glyphs.camera, text: "Camera" },
+        { page: 5, glyph: Theme.glyphs.settings, text: "Settings" },
+        { page: 6, glyph: Theme.glyphs.help, text: "Guide" }
     ]
 
     width: buttons.implicitWidth + 130
@@ -54,9 +55,9 @@ Item {
                 required property int index
                 glyph: modelData.glyph
                 text: modelData.text
-                selected: dock.app.page === index
-                badge: index === 1 ? bridge.runningTasks : 0
-                onClicked: dock.app.page = index
+                selected: dock.app.page === modelData.page
+                badge: modelData.page === 1 ? bridge.runningTasks : 0
+                onClicked: dock.app.page = modelData.page
             }
         }
     }

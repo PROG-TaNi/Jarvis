@@ -19,7 +19,7 @@ from core.paths import LOGS, ROOT
 
 QML = Path(__file__).resolve().parent / "qml"
 ICON = ROOT / "ui" / "assets" / "jarvis.ico"
-PAGES = ["home", "tasks", "documents", "activity", "camera", "settings", "guide"]
+PAGES = ["home", "tasks", "documents", "activity", "camera", "settings", "guide", "notebook"]
 log = logging.getLogger("jarvis.app")
 
 

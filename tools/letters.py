@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -19,7 +19,12 @@ from tools.names import closeness
 ADDRESS = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.I | re.A)
 _TITLE = re.compile(r"(?P<page>.+?) - (?P<address>\S+@\S+\.\S+) - ")   # "Compose Mail - you@gmail.com - Gmail - Comet"
 _LINK = 7000        # characters of link that Gmail still accepts; it refuses 12,000
-_PATIENCE_S = 20    # Gmail takes 6 to 8 seconds to open
+_PATIENCE_S = 75    # Gmail takes 6 to 8 seconds to open, and up to 40 when the laptop is busy
+MOST_BYTES = 25_000_000   # for all files together: Gmail turns more than that into a link to Google Drive
+_UPLOAD_S = 20      # plus a second for every 100 KB
+_ATTACH = re.compile(r"attach files|फ़ाइलें अटैच|फ़ाइलें जोड़ें", re.I)
+_ATTACHED = re.compile(r"(?:^|\. )Attachment: (.+?)\. Press enter")        # what Gmail calls a file that has arrived
+_ARRIVING = re.compile(r"^(?:Uploading|Saving) attachment: (.+?)\. Press")
 _SENDING_S = 8
 
 
@@ -33,6 +38,8 @@ class Draft:
     title: str = ""              # of its window
     asked_in: int = -1           # the turn in which you were asked for the mail ID
     too_long: bool = False       # the text didn't fit into the link, so it's on the clipboard
+    files: list[Path] = field(default_factory=list)   # to be attached once it's clear which mail ID it goes from
+    chosen: bool = False         # you've said which one
 
 
 class MailIds:
@@ -157,8 +164,43 @@ def on_screen(d: Draft | None) -> tuple[win.Window, str]:
                   "स्क्रीन पर कोई नया मेल नहीं दिख रहा। अगर दूसरे टैब में है, तो पहले उस टैब पर क्लिक करो")
 
 
+def attached(window: win.Window) -> tuple[list[str], list[str]]:
+    """The names of the files in this mail: (those that are there, those still on their way)."""
+    names = [p.name for p in win.read_page(window)[1] if p.role == "group"]
+    return [m[1] for n in names if (m := _ATTACHED.match(n))], [m[1] for n in names if (m := _ARRIVING.match(n))]
+
+
+def attach(window: win.Window, files: list[Path]) -> None:
+    """Add files to the mail in this window, and wait until Gmail has them. Raises Problem."""
+    there, _ = attached(window)
+    files = [f for f in files if f.name not in there]
+    if not files:
+        return
+    end, button = time.monotonic() + 15, None
+    while button is None:
+        win.check_halt()
+        button = next((p for p in win.read_page(window)[1] if p.role == "button" and _ATTACH.match(p.name)), None)
+        if button is None and time.monotonic() > end:
+            raise Problem("I couldn't find Gmail's button for attaching files. Drag the file into the mail yourself", "जीमेल में फ़ाइल जोड़ने का बटन नहीं मिला। फ़ाइल ख़ुद मेल में खींच दो")
+        time.sleep(0.1)
+    if not win.press_on(window, button) or not win.choose_files(window, files):
+        raise Problem("Gmail didn't take the file. Drag it into the mail yourself, then say send it", "जीमेल ने फ़ाइल नहीं ली। उसे ख़ुद मेल में खींच दो, फिर भेजने को कहो")
+    wanted, end = {f.name for f in files}, time.monotonic() + _UPLOAD_S + sum(f.stat().st_size for f in files) / 100_000
+    while time.monotonic() < end:
+        win.check_halt()
+        there, coming = attached(window)
+        if wanted <= set(there) and not coming:
+            return
+        time.sleep(0.25)
+    missing = " and ".join(sorted(wanted - set(there))) or "the file"
+    raise Problem(f"Gmail hasn't finished with {missing} yet. Look at the mail, and say send it when the file is there",
+                  f"जीमेल में {missing} अभी पूरी नहीं आई। मेल देख लो, और फ़ाइल आ जाए तो भेजने को कहो")
+
+
 def send(window: win.Window) -> bool:
     """Press Gmail's shortcut for Send in exactly this window. Returns whether the mail has left the screen."""
+    if attached(window)[1]:
+        raise Problem("A file is still being uploaded, so nothing was sent. Try again in a moment", "फ़ाइल अभी अपलोड हो रही है, इसलिए नहीं भेजा। थोड़ी देर में फिर कहो")
     if not win.focus(window):
         raise Problem("I couldn't get Gmail to the front, so nothing was sent", "जीमेल सामने नहीं आया, इसलिए कुछ नहीं भेजा")
     time.sleep(0.3)

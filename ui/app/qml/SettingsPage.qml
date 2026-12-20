@@ -145,7 +145,7 @@ Item {
                     title: "General"
                     glyph: Theme.glyphs.settings
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 268
+                    Layout.preferredHeight: 318
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 6
@@ -168,6 +168,13 @@ Item {
                             hint: "Jarvis waits quietly by the clock for \"Hey Jarvis\". The app opens only when you want it."
                             checked: bridge.startsWithWindows
                             onToggled: bridge.setStartWithWindows(checked)
+                        }
+                        HudSwitch {
+                            Layout.fillWidth: true
+                            text: "Desktop pet"
+                            hint: "The golden orb floats on your desktop. Click it to talk, double-click to type, drop a file on it, drag it anywhere."
+                            checked: page.st.pet === true
+                            onToggled: bridge.setSetting("app.pet", checked)
                         }
                         HudSwitch {
                             Layout.fillWidth: true

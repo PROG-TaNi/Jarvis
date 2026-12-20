@@ -76,6 +76,7 @@ class Hub:
         context = assistant.context
         assistant.gate.watchers.append(self._action)
         context.jobs.listeners.append(self._job)
+        context.notebook.listeners.append(lambda: self.send({"type": "notebook", "items": context.notebook.all()}))
         context.library.listeners.append(lambda entry: self.send({"type": "document", "item": self._document(entry)}))
         if self.settings:   # also when you change one by voice
             self.settings.listeners.append(lambda key, value: self.send({"type": "settings", "item": self.settings.public()}))
@@ -270,7 +271,7 @@ class Hub:
                 "documents": [self._document(e) for e in (context.library.all() if context else [])],
                 "activity": list(self.activity)[-200:], "timers": self._timers(), "usage": self._usage(), "health": self._health(),
                 "settings": self.settings.public() if self.settings else {}, "info": self._info(),
-                "camera": context.eyes.status if context and context.eyes else {}}
+                "camera": context.eyes.status if context and context.eyes else {}, "notebook": context.notebook.all() if context else []}
 
     async def run(self) -> None:
         """Keep a connected app up to date: the state ten times a second, the rest once a second."""
@@ -483,6 +484,14 @@ class Hub:
             a.context.eyes.preview(bool(message.get("on")))
         elif cmd == "face" and a.context.eyes:
             self._later(self._face(bool(message.get("forget"))))
+        elif cmd == "keep_note":
+            try:
+                a.context.notebook.save(str(message.get("text", "")), str(message.get("about", "")), str(message.get("id", "")))
+            except ValueError as e:
+                self.send({"type": "notebook", "items": a.context.notebook.all()})   # so the app shows the old text again
+                return {"type": "error", "text": f"Not saved: {e}."}
+        elif cmd == "drop_note":
+            a.context.notebook.remove([str(message.get("id", ""))])
         elif cmd == "forget_tasks":
             self.forget_tasks()
         elif cmd == "clear_chat":

@@ -12,10 +12,10 @@ _MEDIA = {"pause": "Pause the music", "play": "Play the music", "next": "Next tr
 # Fluent icon names the app knows: they are only hints
 _ICONS = {"open_anything": "open", "window": "window", "list_windows": "window", "jarvis_app": "app", "find_files": "search",
           "read_file": "read", "edit_file": "edit", "create_file": "doc", "undo_edit": "undo", "take_note": "note", "read_notes": "note",
-          "write_document": "doc", "make_resume": "doc", "type_text": "keyboard", "press_keys": "keyboard", "take_down": "keyboard", "take_back": "keyboard",
+          "write_document": "doc", "make_resume": "doc", "remember": "note", "recall": "note", "forget": "trash", "desktop_pet": "app", "type_text": "keyboard", "press_keys": "keyboard", "take_down": "keyboard", "take_back": "keyboard",
           "dictation": "mic", "mouse": "mouse", "clipboard": "clipboard", "volume": "volume", "brightness": "brightness",
           "media": "media", "play_music": "media", "wifi": "wifi", "computer_status": "health", "screenshot": "camera", "power": "power", "clock": "clock",
-          "timer": "timer", "search_web": "globe", "look_up": "globe", "listen_to": "mic", "weather": "weather", "check_mail": "read", "read_mail": "read", "show_mail": "open", "write_mail": "edit", "mail_from": "open", "send_mail": "globe", "answered": "chat", "startup": "power",
+          "timer": "timer", "search_web": "globe", "look_up": "globe", "listen_to": "mic", "weather": "weather", "check_mail": "read", "read_mail": "read", "show_mail": "open", "write_mail": "edit", "attach_files": "doc", "mail_from": "open", "send_mail": "globe", "answered": "chat", "startup": "power",
           "shutdown": "power", "kill_switch": "stop", "look": "eye", "who_is_there": "face", "take_photo": "camera", "learn_face": "face",
           "camera_feature": "eye", "hand_control": "hand", "greeted": "face"}
 _FEATURES = {"greet": "Greet you when you sit down", "lock": "Lock when you leave", "pause": "Pause when you look away", "hands": "Hand control",
@@ -52,6 +52,8 @@ def label(action: str, a: dict[str, Any] | None = None) -> str:
         return "Open Jarvis's app" if a.get("show", True) not in (False, "false") else "Close Jarvis's app"
     if action == "play_music":
         return f"Play {a.get('what') or a.get('by') or 'music'} on Spotify"
+    if action == "desktop_pet":
+        return "Show the desktop pet" if a.get("show", True) not in (False, "false") else "Hide the desktop pet"
     if action == "make_resume":
         return "Make a resume for a job"
     if action == "write_document":
@@ -59,6 +61,7 @@ def label(action: str, a: dict[str, Any] | None = None) -> str:
     simple = {
         "list_windows": "List the open windows", "find_files": f"Find files: {a.get('name') or a.get('kind') or ''}".rstrip(": "),
         "read_file": f"Read {name}", "edit_file": f"Change {name}", "create_file": f"Create {name}", "undo_edit": "Undo the last change",
+        "remember": "Write into the notebook", "recall": "Look in the notebook", "forget": "Delete from the notebook",
         "take_note": "Take a note", "read_notes": "Read your notes", "type_text": "Type text", "take_down": "Type what you said",
         "take_back": "Erase what was typed", "press_keys": f"Press {a.get('keys', '')}".strip(),
         "dictation": "Start dictation" if a.get("on", True) not in (False, "false") else "Stop dictation",
@@ -72,7 +75,7 @@ def label(action: str, a: dict[str, Any] | None = None) -> str:
         "look_up": f"Look up: {a.get('question', '')}".rstrip(": "),
         "listen_to": f"Listen to {a.get('file') or 'the newest recording'}",
         "check_mail": "Search your mail" if a.get("search") else "Check your mail",   # without the words: the task list is saved
-        "read_mail": "Read a mail", "show_mail": "Show a mail",
+        "read_mail": "Read a mail", "show_mail": "Show a mail", "attach_files": "Add files to the mail",
         "write_mail": "Write a mail", "mail_from": "Choose the mail ID", "send_mail": "Send the mail",
         "weather": f"Weather{' in ' + str(a['place']) if a.get('place') else ''}",
         "look": f"Look through the camera: {a.get('question', '')}".rstrip(": "), "who_is_there": "See who is there",

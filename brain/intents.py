@@ -244,6 +244,10 @@ _rule(Call("jarvis_app", {"show": True}), f"(?:open|show|launch|start|bring up|p
 _rule(Call("jarvis_app", {"show": False}), f"(?:close|hide|minimi[sz]e) (?:your|the jarvis|jarvis|jarviss|jarvis s) {_APP}",
       "(?:close|hide) (?:the |your )?(?:jarvis )?dashboard", f"(?:apna|अपना|jarvis|जार्विस)(?: ka| का)? {_APP} (?:<BAND>|chhupao|छुपाओ)")
 
+_PET = "(?:(?:your|desktop|jarvis|jarviss|jarvis s|golden) )*(?:pet|orb|पेट|ऑर्ब)"
+_rule(Call("desktop_pet", {"show": True}), f"(?:show|open|start|bring back|bring out|turn on|switch on|enable|display)(?: me)? <THE>{_PET}", f"(?:turn|switch) <THE>{_PET} on", f"{_PET}(?: ko| को)? (?:dikhao|dikha do|chalu <DO>|on <DO>|<KHOL>|दिखाओ|दिखा दो|चालू <DO>|ऑन <DO>)")
+_rule(Call("desktop_pet", {"show": False}), f"(?:hide|close|stop|remove|turn off|switch off|disable|put away) <THE>{_PET}", f"(?:turn|switch) <THE>{_PET} off", f"{_PET}(?: ko| को)? (?:hatao|hata do|chhupao|band <DO>|off <DO>|<BAND>|हटाओ|हटा दो|छुपाओ|ऑफ़ <DO>)")
+
 # --- apps and windows ---
 
 _rule(Call("window", {"action": "show_desktop"}), "(?:(?:show|go to)(?: me)? )<THE>desktop", "minimi[sz]e (?:everything|all|all windows|all the windows)", "(?:desktop|डेस्कटॉप) (?:dikhao|dikha do|दिखाओ|दिखा दो)")
@@ -413,13 +417,24 @@ def _play(m, ctx) -> Call | None:
     return Call("play_music", {"what": what} | ({"by": by} if by else {}) | ({"kind": kind} if kind != "song" else {}))
 
 
+def _remember(m, ctx) -> Call | None:
+    fact = m["fact"].strip(" ,:")
+    if re.match(r"(?:to|me|this|that|it|when|what|where|how|who|my face|your|yourself|us|the time|about)\b", fact, re.I) and not re.match(r"(?:that|this):? \S+ \S+", fact, re.I):
+        return None   # "remember to call mum" may be a reminder, and "remember when we ...?" is talk
+    if re.fullmatch(r"(?:my|mera|meri|mere) \S+(?: \S+)?", fact, re.I):
+        return None   # "remember my birthday": but when is it?
+    return Call("remember", {"fact": re.sub(r"^(?:that|this):? ", "", fact, flags=re.I)})
+
+
 def _note(m, ctx) -> Call:
     return Call("take_note", {"text": m["text"].strip()[:1].upper() + m["text"].strip()[1:]})
 
 
 for _make, _patterns in ((_open, (
         r"(?:open|launch|start|run|fire up|bring up|ओपन)(?: up)? (?P<name>.+)", r"(?:go to|switch to|take me to|visit|show me) (?P<name>.+)",
-        r"(?P<name>.+?)(?: ko| को)? <KHOL>")), (_play, (
+        r"(?P<name>.+?)(?: ko| को)? <KHOL>")), (_remember, (
+        r"(?:remember|keep in mind|do ?n[o']?t forget)(?: that| this)?[:,]? (?P<fact>.+)", r"(?:yaad rakhna|yaad rakho|yaad rakh lo|yaad kar lo|याद रखना|याद रखो|याद रख लो|याद कर लो)(?: ki| कि)?[:,]? (?P<fact>.+)",
+        r"(?P<fact>(?:mera|meri|mere|मेरा|मेरी|मेरे) .+?)[,.]? (?:yaad rakhna|yaad rakho|yaad rakh lo|याद रखना|याद रखो|याद रख लो)")), (_play, (
         r"(?:do you )?(?:play|put on|start playing|listen to) (?:me )?(?:some |any |a few |the )?(?P<q>songs|music) (?:by|from|of) (?P<by>.+?)(?: (?:on|in|from|using) (?:my )?spotify)?",
         r"(?:do you )?(?:play|put on|start playing|listen to) (?:(?:the |my |an? )?(?P<kind>song|track|album|playlist) )?(?P<q>.+?)(?: (?P<after>songs?|album|playlist))?(?: by (?P<by>.+?))?"
         r" (?:on|in|from|using) (?:my )?spotify",
@@ -461,9 +476,18 @@ _ASKED = [(_compile(p), args) for p, args in (
     (f"(?:(?:mera|mere|meri|मेरा|मेरे|मेरी) )?{_FRESH}{_M} (?:check <DO>|padho|padh do|sunao|suna do|dekho|batao|चेक <DO>|पढ़ो|पढ़ दो|सुनाओ|सुना दो|देखो|बताओ)", {}))]
 
 
+_OF_MINE = re.compile(r"\b(?:my|mine|i|im|me|mera|meri|mere|mujhe|maine|main)\b|मेरा|मेरी|मेरे|मुझे|मैंने|मैं")
+_ASKS = re.compile(r"^(?:so |and |ok |hey |jarvis )*(?:what|whats|when|whens|where|wheres|which|who|whos|how|do|did|am|is|was|tell me|remind me what|say|kya|kab|kahan|kaun|kitn|batao|bata)\b|"
+                   r"\b(?:kya|kab|kahan|kaun|kaunsa|kitni|kitna|kitne|batao)\b|क्या|कब|कहाँ|कहां|कौन|कितन|बताओ")
+_WHOLE_BOOK = re.compile(r"(?:what (?:do|did) (?:you (?:know|remember) about me|i (?:ask|tell) you to remember|you remember)|(?:read|check|look in|show me whats in) (?:your|my|the) notebook|tell me about (?:me|myself)"
+                         r"|whats in (?:your|my|the) notebook|(?:mere baare mein|मेरे बारे में) (?:kya|क्या) (?:pata|jaante ho|jaanti ho|yaad|पता|जानते हो|जानती हो|याद) ?(?:hai|है)?)(?: .*)?")
+
+
 def first_look(text: str, ctx) -> list[Call]:
-    """Plain questions about your mail: what has to be looked at before the AI answers. So a weaker AI can't miss that it's able to."""
+    """Plain questions about your mail or yourself: what has to be looked at before the AI answers. So a weaker AI can't miss that it's able to."""
     flat = normalise(text)
+    if _WHOLE_BOOK.fullmatch(flat) or _OF_MINE.search(flat) and _ASKS.search(flat) and ctx.notebook.fits(flat):
+        return [Call("recall", {})]
     for said in dict.fromkeys((flat, _trim(flat), _BEFORE.sub("", flat))):
         for pattern, args in _ASKED:
             if m := pattern.fullmatch(said):

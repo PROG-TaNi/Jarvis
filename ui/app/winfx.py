@@ -76,3 +76,34 @@ def to_front(hwnd: int) -> None:
             _user32.SetForegroundWindow(hwnd)
         finally:
             _user32.AttachThreadInput(mine, theirs, False)
+
+
+def keep_on_top(hwnd: int) -> None:
+    """Above all other windows, without taking the keyboard: other programs that want to be on top push it down now and then."""
+    _user32.SetWindowPos(wintypes.HWND(hwnd), wintypes.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)   # TOPMOST; NOSIZE, NOMOVE, NOACTIVATE
+
+
+def menu(hwnd: int, items: list, checked: set = frozenset(), greyed_out: tuple = ()) -> str:
+    """A normal Windows menu at the mouse pointer. Items are (key, text, possible), or None for a line. Returns the key that was picked, or ""."""
+    import win32con
+    import win32gui
+
+    handle = win32gui.CreatePopupMenu()
+    try:
+        for n, item in enumerate(items, 1):
+            if item is None:
+                win32gui.AppendMenu(handle, win32con.MF_SEPARATOR, 0, "")
+                continue
+            key, text, possible = item
+            look = (win32con.MF_CHECKED if key in checked else 0) | (win32con.MF_GRAYED if key in greyed_out and not possible else 0)
+            win32gui.AppendMenu(handle, win32con.MF_STRING | look, n, text)
+        x, y = win32gui.GetCursorPos()
+        try:
+            win32gui.SetForegroundWindow(hwnd)   # so the menu closes when you click elsewhere
+        except win32gui.error:
+            pass
+        picked = win32gui.TrackPopupMenu(handle, win32con.TPM_LEFTALIGN | win32con.TPM_RIGHTBUTTON | win32con.TPM_RETURNCMD | win32con.TPM_NONOTIFY, x, y, 0, hwnd, None)
+        win32gui.PostMessage(hwnd, win32con.WM_NULL, 0, 0)
+        return items[picked - 1][0] if picked else ""
+    finally:
+        win32gui.DestroyMenu(handle)

@@ -28,6 +28,7 @@ _CHAT = ["who", "text", "at", "meta", "time"]
 _TASKS = ["title", "kind", "status", "detail", "progress", "started", "ended", "steps", "files", "jobs", "answer"]
 _DOCS = ["path", "name", "kind", "how", "at", "words", "about", "exists", "folder"]
 _ACTIVITY = ["at", "action", "icon", "text", "result", "by", "day", "time"]
+_NOTES = ["about", "text", "at"]
 _TIMERS = ["label", "total", "remaining"]   # "left" is taken in QML
 _USAGE = ["key", "provider", "modelName", "used", "limit", "has_key", "resting_s", "why", "alert", "service", "serviceName"]   # "model" means something else in QML
 _VOICES = ["name", "label", "about", "gender", "language", "file"]
@@ -55,13 +56,15 @@ class Bridge(QObject):
     showRequested = Signal()
     hideRequested = Signal()
 
-    def __init__(self, *, demo: bool = False, start_jarvis: bool = True, parent=None):
+    def __init__(self, *, demo: bool = False, start_jarvis: bool = True, name: str = "jarvis-app", parent=None):
         super().__init__(parent)
         self.chat = ItemModel(_CHAT, limit=300, parent=self)
         self.tasks = ItemModel(_TASKS, newest_first=True, limit=150, parent=self)
         self.documents = ItemModel(_DOCS, newest_first=True, limit=300, parent=self)
         self.activity = ItemModel(_ACTIVITY, newest_first=True, limit=400, parent=self)
         self.timers = ItemModel(_TIMERS, parent=self)
+        self.facts = ItemModel(_NOTES, parent=self)                     # the notebook: about you,
+        self.notes = ItemModel(_NOTES, newest_first=True, parent=self)  # and what to remember
         self.usage = ItemModel(_USAGE, key="key", parent=self)
         self.voices = ItemModel(_VOICES, key="name", parent=self)
         self._state, self._state_text, self._level = "asleep", "Jarvis is asleep", 0.0
@@ -77,7 +80,7 @@ class Bridge(QObject):
         self._connected = False
         self._waking = False         # the app started Jarvis and is waiting for it
         self._said_bye = False       # Jarvis was closed on purpose: don't start it again by itself
-        self._demo = demo
+        self._demo, self._name = demo, name
         self._buffer = b""
         self._socket = QTcpSocket(self)
         self._socket.connected.connect(self._on_connected)
@@ -115,7 +118,7 @@ class Bridge(QObject):
             self.changed.emit()
 
     def _on_connected(self) -> None:
-        self._socket.write((json.dumps({"hello": self._token, "app": "jarvis-app"}) + "\n").encode())
+        self._socket.write((json.dumps({"hello": self._token, "app": self._name}) + "\n").encode())
 
     def _on_disconnected(self) -> None:
         self._buffer = b""
@@ -158,6 +161,7 @@ class Bridge(QObject):
             self.activity.reset(_with_day(a) for a in m.get("activity", []))
             self.timers.reset(_timers(m.get("timers", [])))
             self.usage.refresh(_usage(m.get("usage", [])))
+            self._set_notebook(m.get("notebook") or [])
             self._question = m.get("question")
             self._apply_settings(m.get("settings") or {})
             self._health, self._info = m.get("health") or {}, m.get("info") or {}
@@ -193,6 +197,8 @@ class Bridge(QObject):
             self.usage.refresh(_usage(m.get("items", [])))
         elif kind == "settings":
             self._apply_settings(m.get("item") or {})
+        elif kind == "notebook":
+            self._set_notebook(m.get("items") or [])
         elif kind == "show":
             self.showRequested.emit()
         elif kind == "hide":
@@ -202,6 +208,10 @@ class Bridge(QObject):
         elif kind in ("error", "toast"):
             self.toast.emit(str(m.get("text", "Something went wrong.")))
         self.changed.emit()
+
+    def _set_notebook(self, items: list[dict]) -> None:
+        self.facts.refresh([i for i in items if i.get("about")])
+        self.notes.reset([i for i in items if not i.get("about")])
 
     def _sample(self) -> None:
         """The voice meter's history: one value every tenth of a second, while there is something to show."""
@@ -347,6 +357,14 @@ class Bridge(QObject):
         return self.activity
 
     @Property(QObject, constant=True)
+    def factModel(self) -> QObject:
+        return self.facts
+
+    @Property(QObject, constant=True)
+    def noteModel(self) -> QObject:
+        return self.notes
+
+    @Property(QObject, constant=True)
     def timerModel(self):
         return self.timers
 
@@ -408,7 +426,7 @@ class Bridge(QObject):
         if self._send({"cmd": "set", "key": key, "value": value}):
             short = {"tts.length_scale": "speed", "wake_word.threshold": "wake_threshold", "assistant.follow_up_seconds": "follow_up_seconds",
                      "audio.chime": "chime", "safety.notifications": "notifications", "assistant.user_name": "user_name", "mail.ids": "mail_ids",
-                     "app.open_with_jarvis": "open_with_jarvis", "tts.voices.en": "voice_en", "tts.voices.hi": "voice_hi",
+                     "app.open_with_jarvis": "open_with_jarvis", "app.pet": "pet", "tts.voices.en": "voice_en", "tts.voices.hi": "voice_hi",
                      "camera.lock_after_s": "lock_after_s"}.get(key)
             if short:
                 self._settings = self._settings | {short: value}
@@ -442,6 +460,15 @@ class Bridge(QObject):
     @Slot(str)
     def cancelTask(self, uid: str) -> None:
         self._send({"cmd": "cancel", "task": uid})
+
+    @Slot(str, str, str)
+    def keepNote(self, uid: str, about: str, text: str) -> None:
+        """Write into the notebook, or change what is there."""
+        self._send({"cmd": "keep_note", "id": uid, "about": about.strip(), "text": text.strip()})
+
+    @Slot(str)
+    def dropNote(self, uid: str) -> None:
+        self._send({"cmd": "drop_note", "id": uid})
 
     @Slot()
     def forgetTasks(self) -> None:

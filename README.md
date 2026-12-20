@@ -3,7 +3,7 @@
 A personal assistant for this Windows laptop. Say "Hey Jarvis" (or "Hello Jarvis") and ask in English, Hindi or
 Hinglish. It answers out loud in a calm female voice and can work the laptop: open apps, files and websites, type,
 change the volume and brightness, set timers, find and edit files, write whole documents, look things up on the
-internet, and listen to recordings.
+internet, listen to recordings, read and write your Gmail, and remember things for you.
 
 It runs quietly in the background, with an icon by the clock. The app, a window with Jarvis's orb, your
 conversation, tasks, documents and settings, is there when you want it. You never need it to talk to Jarvis.
@@ -11,8 +11,8 @@ conversation, tasks, documents and settings, is there when you want it. You neve
 The thinking is done by free cloud AI services. No language model runs on the laptop, only small models for speech
 (wake word, voices, and a backup speech-to-text) and for the camera (faces and hands).
 
-**Where it is now:** Phase 4 (the camera), built 2026-12-19, and internet answers and recordings, built 2026-12-20. All
-waiting for your test. The full plan is in [REQUIREMENTS.md](REQUIREMENTS.md).
+**Where it is now:** Phases 1 to 4, and since 2026-12-20 internet answers, recordings, Gmail, resumes, Spotify, the
+notebook and the desktop pet. The full plan is in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Start it
 
@@ -52,6 +52,9 @@ Say them after "Hey Jarvis", or type them in the app.
 | "Weather in Pune tomorrow" | Answers |
 | "Do I have any new mails?" · "Tell me the last mail I got" · "Any unread mail?" · "Find the mail about my flight" · "Open that one" | Searches your Gmail and tells you what matters. See "Your Gmail" below. |
 | "Mail Rohan that I'll be late" | Writes it, opens it in Gmail in Comet, asks from which mail ID, and sends it after your yes |
+| "Mail my resume to Rohan" · "Attach my timetable to the mail" | Finds the file, attaches it in Gmail, and names it when it asks whether to send |
+| "Remember that the spare key is with Rohan" · "Who has my spare key?" · "How old am I?" | Writes it into the notebook · looks there. See "The notebook" below. |
+| "Show the desktop pet" · "Hide the pet" | The golden orb on your desktop. See "The desktop pet" below. |
 | "Summarise my biology lecture" · "What does Rohan's voice note say?" | Listens to the recording, after your yes, and tells you. See "Recordings" below. |
 | "Write a report on solar energy in India" | Written in the background (about a page in under a minute); the Tasks page shows the progress, and the file goes to Documents\Jarvis |
 | "Make my resume for this job" (copy the job description first) | Makes a new resume in the design of the one you have, reworded for that job. See "Resumes" below. |
@@ -79,7 +82,12 @@ Say them after "Hey Jarvis", or type them in the app.
    "send it" works later, also after you've changed something in it.
 
 It never guesses an address: it uses one you say or type, or one from a mail you asked about. Otherwise it asks you. Writing needs no app password.
-A reply is a new mail with "Re:" in the subject. Attachments you add yourself before you say "send it".
+A reply is a new mail with "Re:" in the subject.
+
+**Files:** "mail my resume to Rohan", "attach the PDF I downloaded last". Jarvis finds the file, attaches it in Gmail, and waits until Gmail has
+it. The question before sending names every file that is in the mail, also ones you added yourself. Up to 5 files and 25 MB together. If a
+mail says "see attached" and there's no file, Jarvis asks which one. It never attaches its own key file, other key files or programs.
+While it attaches, the Comet window comes to the front for a few seconds.
 
 ### Reading mails
 
@@ -167,6 +175,47 @@ turn your head slowly to the left and to the right. It takes about ten seconds.
 - **On the lock screen** Jarvis still answers, so you can change the volume or ask for the time, the weather or a timer.
   It won't open, read, write or look at anything until you unlock the laptop, and it forgets the conversation.
 
+## The notebook
+
+"Remember that the spare key is with Rohan" · "Remember my birthday is 14 June 2001" · "याद रखो कि ..." · "What do you know about me?" · "Forget my college"
+
+The app's Notebook page (Ctrl+8) shows all of it: facts about you on the left, everything else on the right. Click an entry to change it.
+
+- A fact about you replaces the old one. From your birthday, Jarvis works out how old you are. Your name signs your mails.
+- **Only on this laptop:** it's `data\notebook.json`. The AI is told which kinds of facts there are ("Name, Birthday"), not what they say. When a question
+  needs the notebook, its entries go to Groq or Cloudflare with that question, and never to Gemini or OpenRouter.
+- The first name in Settings > "What should Jarvis call you?" is different: it goes along with every question, so that Jarvis can use it.
+- Passwords, PINs and card numbers are refused. "Forget ..." asks before it deletes.
+
+## The desktop pet
+
+The golden orb, on top of all your windows, where you put it. Switch it on with "show the desktop pet", in Settings > General, or with a
+right-click on the icon by the clock. It comes back whenever Jarvis starts. It works without the app.
+
+| You | The pet |
+|---|---|
+| Click | Listens, without "Hey Jarvis". If Jarvis isn't running, it wakes it |
+| Double-click | Opens a small box to type in |
+| Drop a file on it | Swallows it and asks what to do: Summarise, Mail it, or what you type. With a recording: "What's said in it?" |
+| Drop text on it | Puts it into the box |
+| Drag · mouse wheel | Moves and stays there · gets bigger or smaller |
+| Right-click | Its menu: talk, type, stop, pause listening, show what Jarvis says, open the app, size, hide |
+| Stroke it with the mouse | It likes that |
+
+| It shows | Meaning |
+|---|---|
+| Its eye follows your mouse | It's there. After three quiet minutes it dozes |
+| Blue ring and bars | Listening. The bars are your voice |
+| Violet, fast | Thinking or working |
+| Gold bars and a speech bubble | Talking |
+| Gold ring, hopping, Yes and No | It needs your answer |
+| A hop and a green tick · a shake and a red cross | Done · that didn't work |
+| A blue arc | How much of a timer is left |
+| Dim, with a crossed-out microphone · dim, with z's | Listening is paused · Jarvis isn't running |
+
+It never takes the keyboard from the window you work in, except for its box to type in. It costs about 0.6 % of the processor, 1.5 % while
+it talks, and under 100 MB of memory. Full-screen games and videos may cover it, or be covered by it; hide it with its menu.
+
 ## The app
 
 | Page | What's on it |
@@ -176,10 +225,11 @@ turn your head slowly to the left and to the right. It takes about ten seconds.
 | Documents | What Jarvis wrote or changed, to open or find in its folder, and a form to have a new document written. |
 | Activity | Every action Jarvis took, from `logs\actions.log`, with the time and the outcome. |
 | Camera | What the camera sees, with the faces and the hand Jarvis recognises in it, the switches for the camera features, and your face. Press "Show the picture" to see it; it stops when you press Hide or leave the page. |
+| Notebook | What Jarvis remembers for you, and facts about you, to read, change and delete. |
 | Settings | Voice (press ▸ to hear one), how fast it speaks, the chime, how easily "Hey Jarvis" wakes it, how long it keeps listening after answering, your name, start-up, notifications, your AI keys, and the safety rules. |
 | Guide | Everything Jarvis can do, with examples to click, what each AI model is for, and how to get a key for each service, step by step. |
 
-Ctrl+1 to Ctrl+7 switch pages; F1 opens the Guide. The app redraws less often when it's behind other windows and stops drawing when it
+Ctrl+1 to Ctrl+8 switch pages; F1 opens the Guide. The app redraws less often when it's behind other windows and stops drawing when it
 is minimised, so leaving it open costs very little.
 
 ## What Jarvis asks first, and what it never does
@@ -206,6 +256,8 @@ is minimised, so leaving it open costs very little.
 | The sound of a recording | Groq, to turn it into text | Only after your yes, each time for a new recording |
 | What is said in that recording | The AI | To answer your question about it |
 | The text of your resume and the job description, without your name, phone number, mail address and links | Groq or Cloudflare | Only when you ask for a new resume |
+| The notebook's entries | Groq or Cloudflare | Only when your question needs them |
+| A file you want to mail | Gmail, through your browser | When you ask for it. The mail goes out only after your yes |
 | The mails that fit your question | Groq or Cloudflare | Only when you ask about your mail. Codes and passwords are blanked out |
 | A question to look up, the date, and that you live in India | Groq, and the search service it uses (Exa) | When you ask about the news, prices, results and other facts |
 | A place name | Open-Meteo | When you ask about the weather |
@@ -230,6 +282,8 @@ photos and screenshots.
 | `data\backups\` | A copy of each file from before Jarvis changed it, kept for 7 days |
 | `data\settings.json` | What you changed in the app's Settings, and which camera features are on |
 | `data\face.bin` | What your face looks like: a list of numbers, not a picture, encrypted for your Windows account. "Forget my face" deletes it. |
+| `data\notebook.json` | What you asked Jarvis to remember, and facts about you. Change or delete them on the Notebook page. |
+| `data\pet.json` | Where the desktop pet stands, and how big it is |
 | `data\usage.json` | How much of each free limit is used today |
 | `data\link.json` | While Jarvis runs: how the app reaches it (a port on this laptop, and a random secret) |
 | `Documents\Jarvis\` | The documents Jarvis writes, and the texts of long recordings |
@@ -371,9 +425,9 @@ audio/    microphone, wake word, end-of-speech detection, speaker, echo filter
 stt/      speech-to-text: Groq Whisper, with a local backup; recordings
 brain/    the free AI services, their limits, the instant commands, Jarvis's personality, conversation memory
 tts/      the voices (Piper)
-tools/    PC control: apps and windows, system, typing, files and documents, web, recordings, timers, notes, writing, camera
+tools/    PC control: apps and windows, system, typing, files and documents, web, recordings, timers, notes, notebook, writing, mail, music, camera
 vision/   the camera itself: faces, seeing whether you're there, hand control
-ui/       the app (ui/app, in Qt Quick), the icon by the clock, notifications, pictures (ui/assets)
+ui/       the app and the desktop pet (ui/app, in Qt Quick), the icon by the clock, notifications, pictures (ui/assets)
 scripts/  download_models.py, list_models.py, learn_face.py, install.py, make_art.py
 tests/    automatic tests
 models/   downloaded models             data/     tasks, settings, counters, your face, backups          logs/  logs

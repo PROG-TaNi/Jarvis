@@ -27,6 +27,7 @@ class Context:
         from tools.letters import MailIds
         from tools.library import Library
         from tools.mailbox import Mailbox
+        from tools.notebook import Notebook
         from tools.timers import Timers
 
         self.cfg, self._data = cfg, data
@@ -36,6 +37,7 @@ class Context:
         self.jobs = Jobs()                                # work that goes on in the background, e.g. writing a document
         self.library = Library(data / "documents.json")   # the documents Jarvis wrote or changed, for the app
         self.mail_ids = MailIds(cfg, data / "mail_ids.json")   # the addresses you send from
+        self.notebook = Notebook(data / "notebook.json")  # what you asked Jarvis to remember, and facts about you
         self.draft = None                                 # the mail that is being written (tools/letters.py)
         self.mailbox = Mailbox(cfg)                       # your Gmail, read-only; connects when it's needed
         self.one_resume = asyncio.Lock()                  # they are made one after the other, to spare Word and the AI's free limits

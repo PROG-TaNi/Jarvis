@@ -74,6 +74,9 @@ def snapshot(*, asking: bool = False, state: str = "speaking") -> dict:
             "health": {"cpu": 0.6, "ram_mb": 412, "system_cpu": 14, "system_ram": 86, "free_ram_gb": 2.2, "battery": 78, "plugged": False},
             "camera": {"on": True, "why": "preview", "reason": "showing you its picture", "greet": True, "lock": True, "pause": False, "hands": True, "hands_ready": True,
                        "preview": True, "face_known": True, "learned_at": now - 86400 * 1.5, "learning": -1, "hint": "", "problem": "", "problem_text": "", "lock_after_s": 60},
+            "notebook": [{"id": f"n{n}", "about": about, "text": text, "at": now - 86400 * n} for n, (about, text) in enumerate((
+                ("Name", "Asha Rao"), ("Birthday", "14 June 2001"), ("College", "City College, Pune"), ("Degree", "B.Sc. in Physics"), ("", "The spare key is with Rohan"),
+                ("", "The Wi-Fi bill is due on the 5th of every month, and it can be paid online or at the shop next to the bakery")))],
             "settings": settings, "question": {"text": "Shut down the laptop?", "until": now + 7, "seconds": 10} if asking else None,
             "info": {"name": "Jarvis", "keys": {"groq": True, "cloudflare": False, "gemini": False, "openrouter": False, "gmail": False}, "pid": 0, "kill_switch": "ctrl+alt+j",
                      "answer_times": [1.2, 0.9, 1.4, 1.1, 0.0, 1.3], "documents_folder": str(folder)}}

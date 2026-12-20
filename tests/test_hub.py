@@ -324,7 +324,7 @@ async def test_the_state_shown_follows_what_jarvis_is_doing(hub):
 
 def test_the_snapshot_has_everything_the_app_draws_and_travels_as_json(hub):
     s = hub.snapshot()
-    assert set(s) == {"type", "status", "chat", "tasks", "question", "documents", "activity", "timers", "usage", "health",
+    assert set(s) == {"type", "status", "chat", "tasks", "question", "documents", "activity", "timers", "usage", "notebook", "health",
                       "settings", "info", "camera"}
     assert set(s["health"]) >= {"cpu", "ram_mb", "system_cpu", "system_ram", "free_ram_gb", "battery", "plugged"}
     assert s["info"]["kill_switch"] and isinstance(s["info"]["keys"], dict)

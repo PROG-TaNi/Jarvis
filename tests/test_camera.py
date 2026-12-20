@@ -279,7 +279,7 @@ def test_the_harmless_tools():
 
 async def test_the_lock_screen_starts_a_new_conversation(world):   # noqa: F811
     world.brain.answers = ["Your PIN reminder is noted.", "I don't know.", "Hello again."]
-    await world.hear("Remember that the party is a secret")
+    await world.hear("Let's talk about the secret party")
     world.pc.locked = True
     await world.hear("what did we just talk about")
     assert "party" not in json.dumps(world.brain.asked[1]) and len(world.brain.asked) == 2

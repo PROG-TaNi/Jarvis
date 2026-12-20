@@ -126,6 +126,7 @@ async def run_voice(cfg, options: Options) -> int:
                     on_open=lambda: loop.call_soon_threadsafe(controls.show_app, True),
                     on_pause=lambda on: loop.call_soon_threadsafe(controls.pause, on),
                     on_stop=lambda: assistant.post(Killed()), on_quit=lambda: assistant.post(Quit()),
+                    on_pet=lambda on: loop.call_soon_threadsafe(settings.change, "app.pet", on), pet_on=lambda: bool(cfg.get("app.pet", False)),
                     on_camera=lambda feature, on: loop.call_soon_threadsafe(controls.camera, feature, on), camera_on=eyes.is_on)
         if not await asyncio.to_thread(tray.begin):
             tray = None
@@ -141,6 +142,8 @@ async def run_voice(cfg, options: Options) -> int:
         notifier.show("I'm ready. Say \"Hey Jarvis\", or click my icon by the clock to open the app.")
         if cfg.get("app.open_with_jarvis", False):
             controls.show_app(True)
+        if cfg.get("app.pet", False):
+            controls.apply("app.pet", True)
     elif cfg.get("assistant.greet_on_start", True) and not options.feed:
         greeting = mouth.begin()
         greeting.say(hello())
@@ -240,6 +243,11 @@ class _Controls:
             self._mouth.chime_on(bool(value))
         elif key == "safety.notifications":
             self._notifier._enabled = bool(value)
+        elif key == "app.pet":
+            if value:   # when it's switched off, it sees that itself, and leaves
+                from ui.launch import start_pet
+
+                start_pet()
         elif key == "camera.lock_after_s":
             self._a.context.eyes.set_limit(value)
         elif key in FEATURE_OF:

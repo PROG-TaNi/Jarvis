@@ -13,7 +13,7 @@ log = logging.getLogger("jarvis.tray")
 
 _ICON_MESSAGE = 0x0400 + 20   # WM_USER + 20: something happened to the icon
 _UPDATE = 0x0400 + 21         # WM_USER + 21: show the latest state
-_OPEN, _PAUSE, _STOP, _QUIT = 1001, 1002, 1003, 1004
+_OPEN, _PAUSE, _STOP, _QUIT, _PET = 1001, 1002, 1003, 1004, 1005
 _CAMERA = {1010: ("hands", "Hand control"), 1011: ("lock", "Lock when I leave"), 1012: ("pause", "Pause when I look away"), 1013: ("greet", "Greet me when I sit down")}
 _CAMERA_OFF = 1019
 
@@ -21,11 +21,12 @@ _CAMERA_OFF = 1019
 class Tray(threading.Thread):
     def __init__(self, icons: dict[str, Path], *, on_open: Callable[[], None], on_pause: Callable[[bool], None],
                  on_stop: Callable[[], None], on_quit: Callable[[], None], hotkey: str = "",
-                 on_camera: Callable[[str, bool], None] | None = None, camera_on: Callable[[str], bool] = lambda feature: False):
+                 on_camera: Callable[[str, bool], None] | None = None, camera_on: Callable[[str], bool] = lambda feature: False,
+                 on_pet: Callable[[bool], None] | None = None, pet_on: Callable[[], bool] = lambda: False):
         super().__init__(name="tray", daemon=True)
         self._files = icons            # "ready", "busy", "paused"
-        self._on = {"open": on_open, "pause": on_pause, "stop": on_stop, "quit": on_quit, "camera": on_camera}
-        self._camera_on = camera_on
+        self._on = {"open": on_open, "pause": on_pause, "stop": on_stop, "quit": on_quit, "camera": on_camera, "pet": on_pet}
+        self._camera_on, self._pet_on = camera_on, pet_on
         self._hotkey = hotkey
         self._state, self._tip, self.paused = "ready", "Jarvis", False
         self._ready = threading.Event()
@@ -127,6 +128,8 @@ class Tray(threading.Thread):
         win32gui.AppendMenu(menu, win32con.MF_STRING, _STOP, f"Stop what it's doing\t{self._hotkey.title()}" if self._hotkey else "Stop what it's doing")
         if self._on["camera"]:   # Windows throws this one away together with the menu it's in
             win32gui.AppendMenu(menu, win32con.MF_POPUP, self._camera_menu(), "Camera")
+        if self._on["pet"]:
+            win32gui.AppendMenu(menu, win32con.MF_STRING | (win32con.MF_CHECKED if self._pet_on() else 0), _PET, "Desktop pet")
         win32gui.AppendMenu(menu, win32con.MF_SEPARATOR, 0, "")
         win32gui.AppendMenu(menu, win32con.MF_STRING, _QUIT, "Quit Jarvis")
         win32gui.SetMenuDefaultItem(menu, _OPEN, False)
@@ -160,6 +163,8 @@ class Tray(threading.Thread):
             self._run("camera", "all", False)
         if which == _OPEN:
             self._run("open")
+        elif which == _PET:
+            self._run("pet", not self._pet_on())
         elif which == _PAUSE:
             self._run("pause", not self.paused)
         elif which == _STOP:

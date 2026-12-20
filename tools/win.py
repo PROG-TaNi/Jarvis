@@ -510,10 +510,62 @@ def read_page(window: Window) -> tuple[str, list[Piece]]:
 
 def push(piece: Piece) -> None:
     """Press a button that read_page found, without moving the mouse."""
-    from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
+    from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern, IUIAutomationLegacyIAccessiblePattern
 
     check_halt()
-    piece.element.GetCachedPattern(10000).QueryInterface(IUIAutomationInvokePattern).Invoke()
+    if way := piece.element.GetCachedPattern(10000):
+        way.QueryInterface(IUIAutomationInvokePattern).Invoke()
+    else:   # a button that opens something, such as Gmail's "Attach files", can only be pressed the older way
+        piece.element.GetCurrentPattern(10018).QueryInterface(IUIAutomationLegacyIAccessiblePattern).DoDefaultAction()
+
+
+def press_on(window: Window, piece: Piece) -> bool:
+    """Press a button with the Enter key. Browsers open a file window only for a real key or click, so `push` isn't enough there."""
+    if not focus(window):
+        return False
+    piece.element.SetFocus()
+    end = time.monotonic() + 1
+    while time.monotonic() < end:
+        if (e := focused_element()) and e.name == piece.name and _user32.GetForegroundWindow() == window.hwnd:
+            press(["enter"])
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def choose_files(window: Window, files: list[Path], wait_s: float = 6) -> bool:
+    """Fill in the window for choosing files that this window has just opened, and press Open. Returns whether it was accepted."""
+    import win32gui
+
+    def asking() -> int:
+        found: list[int] = []
+
+        def each(hwnd, _):
+            if win32gui.IsWindowVisible(hwnd) and win32gui.GetClassName(hwnd) == "#32770" and win32gui.GetWindow(hwnd, 4) == window.hwnd:   # 4: whose it is
+                try:
+                    found.append(win32gui.GetDlgItem(hwnd, 0x47C) and hwnd)   # it has a box for the name
+                except win32gui.error:
+                    pass
+        win32gui.EnumWindows(each, None)
+        return next(filter(None, found), 0)
+
+    end, dialog = time.monotonic() + wait_s, 0
+    while not (dialog := asking()):
+        check_halt()
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.05)
+    time.sleep(0.3)   # it fills its box itself once, right after it opens
+    check_halt()
+    win32gui.SendMessage(win32gui.GetDlgItem(dialog, 0x47C), 0x000C, 0, " ".join(f'"{f}"' for f in files))   # WM_SETTEXT
+    win32gui.PostMessage(dialog, 0x0111, 1, 0)   # its Open button
+    end = time.monotonic() + wait_s
+    while win32gui.IsWindow(dialog) and win32gui.IsWindowVisible(dialog):
+        if time.monotonic() > end:
+            win32gui.PostMessage(dialog, 0x0111, 2, 0)   # Cancel
+            return False
+        time.sleep(0.05)
+    return True
 
 
 # --- programs ----------------------------------------------------------------------------

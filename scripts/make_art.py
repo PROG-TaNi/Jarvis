@@ -227,6 +227,20 @@ def orb_layers(seed: int = 11, size: int = 1536, out: int = 640) -> dict[str, Im
 
 # --- the cyan rings around the orb ---------------------------------------------------------------------
 
+def pet_body(size: int = 512) -> Image.Image:
+    """What the desktop pet has behind the orb's lines: dark glass with an amber heart, and a glow that has faded out before the picture ends."""
+    y, x = np.mgrid[0:size, 0:size]
+    r = np.hypot(x - (size - 1) / 2, y - (size - 1) / 2) / (size / 2)
+    edge = 0.66   # the orb ends here
+    body = np.clip((edge - r) / 0.05, 0, 1) * (0.60 + 0.22 * np.clip(r / edge, 0, 1) ** 2)
+    glow = np.where(r > edge - 0.05, 0.55 * np.clip(1 - (r - edge + 0.05) / (1.02 - edge), 0, 1) ** 2.4, 0) * (1 - body)
+    alpha = np.clip(body + glow, 0, 1)
+    share = (glow / np.maximum(alpha, 1e-6))[..., None]
+    glass = np.array([24, 12, 4]) + np.array([185, 100, 26]) * np.clip(1 - r / (edge * 1.02), 0, 1)[..., None] ** 1.1
+    colour = glass * (1 - share) + np.array([255, 150, 40]) * share
+    return Image.fromarray(np.dstack([np.clip(colour, 0, 255), alpha * 255]).round().astype("uint8"), "RGBA")
+
+
 def _font(size: int):
     try:
         return ImageFont.truetype("C:/Windows/Fonts/bahnschrift.ttf", size)
@@ -365,6 +379,7 @@ def main() -> int:
             folder.mkdir(parents=True, exist_ok=True)
         for name, image in orb_layers().items():
             image.save(ASSETS / "orb" / f"{name}.png", optimize=True)
+        pet_body().save(ASSETS / "orb" / "body.png", optimize=True)
         for name, image in rings().items():
             image.save(ASSETS / "hud" / f"ring-{name}.png", optimize=True)
         backdrop().save(ASSETS / "hud" / "backdrop.png", optimize=True)

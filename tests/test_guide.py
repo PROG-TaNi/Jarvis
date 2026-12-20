@@ -34,7 +34,7 @@ def test_there_are_steps_for_every_key(cfg):
 
 
 def test_the_examples_find_their_tools(cfg):
-    wanted = {"laptop": {"apps", "system", "timers", "hands", "music"}, "files": {"files", "writer"}, "resume": {"resume"}, "internet": {"web"}, "mail": {"mail"},
+    wanted = {"laptop": {"apps", "system", "timers", "hands", "music"}, "files": {"files", "writer"}, "resume": {"resume"}, "internet": {"web"}, "mail": {"mail"}, "notebook": {"notebook"}, "pet": {"apps"},
               "recordings": {"recordings"}, "camera": {"camera"}}
     covered = set()
     for s in sections(cfg):

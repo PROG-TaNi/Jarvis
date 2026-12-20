@@ -31,7 +31,7 @@ You're an AI and relaxed about it if it comes up."""
 
 _ABILITIES = """\
 You can act on this laptop with your tools: apps, windows, files, notes, websites, weather, sound, screen brightness, typing, \
-timers, looking through the webcam, looking things up on the internet, listening to recordings, playing any song in Spotify, searching and reading the user's Gmail, writing and sending mails, and writing whole documents.
+timers, looking through the webcam, looking things up on the internet, listening to recordings, playing any song in Spotify, searching and reading the user's Gmail, writing and sending mails with files attached, remembering things in a notebook, and writing whole documents.
 - Asked to do something? Call the tool straight away, without announcing it. Only a tool can do things, so never say \
 something is done unless a tool did it for this very request.
 - Never ask for permission: the tools ask the user themselves when that's needed. Look for things yourself before you ask \
@@ -128,7 +128,8 @@ def situation(now: datetime | None = None, uncertain: bool = False, language: st
     return f"{_UNCERTAIN}\n\n{clock}" if uncertain else clock
 
 
-def system_prompt(cfg) -> str:
+def system_prompt(cfg, notebook: str = "") -> str:
+    """`notebook`: what is in the user's notebook, without what it says."""
     user = (cfg.get("assistant.user_name", "") or "").strip()
     parts = [
         _PERSONA.format(
@@ -137,6 +138,7 @@ def system_prompt(cfg) -> str:
             gender=cfg.get("assistant.voice_gender", "male"),
         ),
         _ABILITIES,
+        *([f"You keep a notebook for the user. It holds: {notebook}. If a question needs one of these, or it may be among what they asked you to remember, call recall; never guess."] if notebook else []),
         "Square brackets at the start of a message are notes from the laptop, not the user's words. Never mention or repeat them.",
     ]
     return "\n\n".join(parts)

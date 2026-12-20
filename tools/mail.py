@@ -4,9 +4,10 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import quote
 
-from tools import guard, letters, win
+from tools import files as laptop_files, guard, letters, win
 from tools.base import Both, Call, Check, Level, Problem, Result, short, tool
 from tools.letters import ADDRESS, Draft
 from tools.mailbox import Mail
@@ -55,21 +56,61 @@ async def show_mail(ctx, number: int = 1) -> Result:
 _NO_SECRETS: Both = ("I never put passwords, keys or card numbers into a mail.", "पासवर्ड, चाबियाँ या कार्ड नंबर मेल में नहीं लिखे जाते।")
 
 
-def _write_check(ctx, to: str, subject: str, body: str, sender: str = "") -> Check | None:
-    return Check(Level.NEVER, _NO_SECRETS) if guard.has_payment_or_key(f"{subject}\n{body}") else None
+_KEPT_HERE: Both = ("That file holds passwords, keys or Jarvis's own data, so I never mail it.", "उस फ़ाइल में पासवर्ड, चाबियाँ या जार्विस का अपना डेटा है, इसलिए उसे मेल नहीं करते।")
+_ATTACHES = re.compile(r"\battach|\benclosed?\b|\bPFA\b|अटैच|संलग्न", re.I)
+
+
+def _write_check(ctx, to: str, subject: str, body: str, sender: str = "", files: str = "") -> Check | None:
+    if guard.has_payment_or_key(f"{subject}\n{body}"):
+        return Check(Level.NEVER, _NO_SECRETS)
+    if not files and _ATTACHES.search(f"{body}\n{ctx.said}"):
+        raise Problem("I don't know which file to attach", "कौन सी फ़ाइल लगानी है, यह नहीं पता",
+                      data="Nothing is attached yet. Call write_mail again with `files`, or ask which file. If the user will add it themselves, don't mention an attachment in the mail.")
+    return _files_check(ctx, files)
+
+
+def _files_check(ctx, files: str) -> Check | None:
+    found = _files(ctx, files)
+    if any(guard.is_protected(f) for f in found):
+        return Check(Level.NEVER, _KEPT_HERE)
+    if strange := next((f.name for f in found if not ctx.yours(f)), None):   # only a text that the AI read asked for this one
+        return Check(Level.ASK, (f"Attach {strange} to the mail?", f"मेल में {strange} लगाऊँ?"))
+    return None
+
+
+def _files(ctx, names: str) -> list[Path]:
+    """The files that are meant. Raises Problem, with the ones to choose from, if that isn't clear."""
+    found: list[Path] = []
+    for name in filter(None, (n.strip() for n in re.split(r"[;\n]", names))):
+        path = ctx.targets.get(f"attach {name}") or laptop_files.locate(ctx, name)
+        ctx.targets[f"attach {name}"] = path   # looked up once: the check and the mail must mean the same file
+        if path.is_dir():
+            raise Problem(f"{short(path.name)} is a folder, and Gmail only takes files. Which file in it?", f"{short(path.name)} एक फ़ोल्डर है, जीमेल सिर्फ़ फ़ाइलें लेता है। उसमें से कौन सी फ़ाइल?")
+        if guard.is_program(path):
+            raise Problem(f"Gmail doesn't let programs like {short(path.name)} through", f"जीमेल {short(path.name)} जैसे प्रोग्राम नहीं भेजता")
+        if path not in found:
+            found.append(path)
+    if (size := sum(f.stat().st_size for f in found)) > letters.MOST_BYTES:
+        raise Problem(f"That's {size / 1e6:.0f} megabytes, and Gmail takes 25 at most", f"यह {size / 1e6:.0f} एमबी है, और जीमेल ज़्यादा से ज़्यादा 25 लेता है")
+    return found
+
+
+def _named(files) -> str:
+    names = [short(getattr(f, "name", f), 50) for f in files]
+    return f"{', '.join(names[:-1])} and {names[-1]}" if len(names) > 1 else "".join(names)
 
 
 @tool("Write an email for the user, or a reply to one: it opens in Gmail in their browser, and they're asked which of their mail IDs it goes from. This sends nothing yet. "
-      "Write the whole mail yourself, right away.", check=_write_check, final=True, timeout_s=40, private=("to", "subject", "body", "sender"),
+      "Write the whole mail yourself, right away.", check=_write_check, final=True, timeout_s=240, private=("to", "subject", "body", "sender", "files"),
       wanted=r"mail|send|write|reply|answer|draft|compose|address|मेल|पता|भेज|लिख|जवाब|bhej|likh|jawab", ask=("Write a mail to {to}?", "{to} को मेल लिखूँ?"),
       to="the address if the user gave it or check_mail shows it, else just the name. Never guess one", body="with a greeting; sign off with the user's name if you know it, else leave the sign-off out",
-      sender="only if the user already said which mail ID")
-def write_mail(ctx, to: str, subject: str, body: str, sender: str = "") -> Result:
-    body = _signed(body.replace("\r\n", "\n").strip(), (ctx.cfg.get("assistant.user_name", "") or "").strip())
+      sender="only if the user already said which mail ID", files="files to attach: names, paths, or numbers from find_files, separated by ;")
+def write_mail(ctx, to: str, subject: str, body: str, sender: str = "", files: str = "") -> Result:
+    body = _signed(body.replace("\r\n", "\n").strip(), ctx.notebook.get("Name") or (ctx.cfg.get("assistant.user_name", "") or "").strip())
     if gap := _GAP.search(f"{subject}\n{body}"):
         raise Problem("there's a gap in that mail that I can't fill", "उस मेल में एक ख़ाली जगह रह गई है", data=f"Write it again without {gap[0]}, or ask the user for that detail.")
     people, nobody = _recipients(ctx, to)
-    d = ctx.draft = Draft(people, nobody, short(subject, 200), body)
+    d = ctx.draft = Draft(people, nobody, short(subject, 200), body, files=_files(ctx, files))
     chosen = ctx.mail_ids.meant(sender) if sender else None
     if chosen and _you_named(ctx, chosen):
         return _open_from(ctx, d, chosen)
@@ -124,15 +165,18 @@ def _ask_for_id(ctx, d: Draft, ids: list[str], then=None) -> Result:
         say = [f"From which mail ID should it go: {', '.join(ids[:-1][:3])} or {ids[-1]}?", f"किस मेल आईडी से भेजना है: {', '.join(ids[:-1][:3])} या {ids[-1]}?"]
     else:
         say = [f"Should it go from {ids[0]}, or from another mail ID?", f"{ids[0]} से भेजना है, या किसी और मेल आईडी से?"]
+    if d.files:
+        say = [f"I'll add {_named(d.files)}. {say[0]}", f"{_named(d.files)} साथ लगा देंगे। {say[1]}"]
     if d.nobody:
         who = " and ".join(d.nobody)
         say = [f"I don't have an address for {who}, so tell me that too. {say[0]}", f"{who} का मेल पता नहीं है, वह भी बता दो। {say[1]}"]
+    d.chosen = False
     return Result((say[0], say[1]), keep=True, then=then, asks=True,
                   data=f"The mail is written and open in Gmail, not sent. The user's mail IDs: {', '.join(ids)}. They were asked which one to use"
                        + (f", and for the address of {', '.join(d.nobody)}" if d.nobody else "") + ". Once they answer, call mail_from.")
 
 
-@tool("The user has said which of their own mail IDs the mail from write_mail goes from. It's opened there, and they're asked whether to send it.", final=True, timeout_s=40,
+@tool("The user has said which of their own mail IDs the mail from write_mail goes from. It's opened there, and they're asked whether to send it.", final=True, timeout_s=240,
       private=("mail_id", "to"), wanted=r".", ask=("Open the mail in {mail_id}?", "मेल को {mail_id} में खोलूँ?"), mail_id="one of theirs, or a new one they said", to="the recipient's address, if they were asked for it")
 def mail_from(ctx, mail_id: str, to: str = "") -> Result:
     d = ctx.draft
@@ -162,7 +206,10 @@ def _open_from(ctx, d: Draft, mail_id: str) -> Result:
         if not letters.wait_for_gmail(before, d) or d.mail_id.lower() != mail_id.lower():
             raise Problem(f"{mail_id} isn't signed in in the browser. Sign in to it there, then tell me again",
                           f"ब्राउज़र में {mail_id} साइन इन नहीं है। वहाँ साइन इन करो, फिर बताओ")
+    d.chosen = True
     ctx.mail_ids.used(d.mail_id)
+    if d.files:
+        _attach(ctx, next((w for w in win.windows() if w.title == d.title), None) or letters.on_screen(d)[0], d.files)
     if d.too_long:
         return Result(("The text was too long for Gmail's link, so I copied it. Press Control V in the mail, then say send it.",
                        "टेक्स्ट लंबा था, इसलिए कॉपी कर दिया है। मेल में कंट्रोल वी दबाओ, फिर भेजने को कहो।"), data="Open in Gmail, not sent; the text is on the clipboard.")
@@ -173,14 +220,40 @@ def _open_from(ctx, d: Draft, mail_id: str) -> Result:
                   data=f"Opened in Gmail from {d.mail_id}.", next=Call("send_mail", {}))
 
 
+def _attach(ctx, window: win.Window, files: list[Path]) -> None:
+    ctx.meanwhile((f"I'm adding {_named(files)}.", f"{_named(files)} लगा रहे हैं।"))
+    letters.attach(window, files)
+
+
+@tool("Add files to the mail from write_mail, or to the new mail that is open in Gmail.", check=_files_check, final=True, timeout_s=240, private=("files",),
+      wanted=r"attach|add|include|put|file|with|along|अटैच|फ़ाइल|फाइल|जोड़|लगा|साथ|jod|laga|saath", ask=("Attach {files}?", "{files} लगाऊँ?"),
+      files="names, paths, or numbers from find_files, separated by ;")
+def attach_files(ctx, files: str) -> Result:
+    d, found = ctx.draft, _files(ctx, files)
+    if d and not d.chosen:   # you still have to say from which mail ID it goes, and then they're added
+        d.files += [f for f in found if f not in d.files]
+        return _ask_for_id(ctx, d, ctx.mail_ids())
+    window, _ = letters.on_screen(d)
+    _attach(ctx, window, found)
+    mine = d is not None and window.title == d.title
+    if mine:
+        d.files += [f for f in found if f not in d.files]
+    if mine and d.to:
+        return Result((f"Okay, not sent. {_named(found)} is in the mail; say send it when it's right.", f"ठीक है, नहीं भेजा। {_named(found)} मेल में है, सही लगे तो भेजने को कहना।"),
+                      data=f"Attached {_named(found)}.", next=Call("send_mail", {}))
+    return Result((f"Added {_named(found)}. Say send it when the mail is right.", f"{_named(found)} लगा दी। मेल सही हो तो भेजने को कहना।"), data=f"Attached {_named(found)}. Not sent.")
+
+
 def _send_check(ctx) -> Check:
     if ctx.sent_in == ctx.turn:
         raise Problem("That mail has been sent already", "वह मेल जा चुका है")
     window, mail_id = letters.on_screen(d := ctx.draft)
+    there = letters.attached(window)[0]   # what is really in it, not what should be
+    files, saath = (f" with {_named(there)}", f"{_named(there)} के साथ ") if there else ("", "")
     if d and window.title == d.title and d.to:
         who, about = ", ".join(d.to), f', "{short(d.subject, 50)}",' if d.subject else ""
-        return Check(Level.ASK, (f"Send the mail{about} to {who} from {mail_id}?", f"{mail_id} से {who} को मेल{about} भेज दूँ?"))
-    return Check(Level.ASK, (f"Send the mail that's open in Gmail, from {mail_id}?", f"जीमेल में जो मेल खुला है, उसे {mail_id} से भेज दूँ?"))
+        return Check(Level.ASK, (f"Send the mail{about}{files} to {who} from {mail_id}?", f"{mail_id} से {who} को मेल{about} {saath}भेज दूँ?"))
+    return Check(Level.ASK, (f"Send the mail that's open in Gmail{files}, from {mail_id}?", f"जीमेल में जो मेल खुला है, उसे {saath}{mail_id} से भेज दूँ?"))
 
 
 @tool("Send the mail that is open in Gmail. It asks the user itself.", level=Level.ASK, check=_send_check, ask=("Send the mail?", "मेल भेज दूँ?"), final=True, timeout_s=20)
