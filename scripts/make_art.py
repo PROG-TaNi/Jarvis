@@ -209,6 +209,9 @@ def phone_icons() -> None:
     front.save(res / "drawable-nodpi" / "icon_front.png", optimize=True)
     alpha = logo.resize((96, 96), Image.LANCZOS).getchannel("A").point(lambda a: 255 if a > 140 else 0)
     Image.merge("RGBA", (Image.new("L", (96, 96), 255),) * 3 + (alpha,)).save(res / "drawable-nodpi" / "dot.png", optimize=True)   # notifications: white only
+    (web / "hud").mkdir(exist_ok=True)
+    for name, image in rings().items():                                                    # the same rings around the sphere as on the laptop
+        image.resize((640, 640), Image.LANCZOS).save(web / "hud" / f"ring-{name}.png", optimize=True)
 
 
 def main() -> int:

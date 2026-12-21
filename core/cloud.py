@@ -26,7 +26,7 @@ log = logging.getLogger("jarvis.cloud")
 PING_S = 20                 # the cloud thinks a device is asleep after 45 s without one
 KEEP_TALKS_S = 30 * 86400   # conversations are kept for 30 days, then deleted here and in the cloud
 ANSWER_S = 120              # how long a question on the phone waits for a yes
-SHARED_SETTINGS = ("assistant.user_name", "weather.home")
+SHARED_SETTINGS = ("assistant.user_name", "weather.home", "look.colour", "look.follow")   # the colour: the phones' sphere looks like the laptop's
 _MINE = ("note", "person", "remind", "set")   # kinds this laptop has a store for; chat is only added to
 
 

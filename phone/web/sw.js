@@ -1,7 +1,7 @@
 // Keeps the app working without internet, and shows notifications while it's closed. What a notification says arrives locked,
 // and is opened here with the key that only your devices have.
-const CACHE = "jarvis-v2";
-const SHELL = ["/", "/index.html", "/app.js", "/brain.js", "/tools.js", "/voice.js", "/sphere.js", "/link.js", "/store.js", "/seal.js", "/brain.json", "/manifest.webmanifest", "/icon-192.png", "/logo.png"];
+const CACHE = "jarvis-v3";
+const SHELL = ["/", "/index.html", "/app.js", "/brain.js", "/tools.js", "/voice.js", "/sphere.js", "/link.js", "/store.js", "/seal.js", "/brain.json", "/manifest.webmanifest", "/icon-192.png", "/logo.png", "/hud/ring-ticks.png", "/hud/ring-segments.png", "/hud/ring-inner.png"];
 
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

@@ -5,7 +5,7 @@ import { tidyCode } from "./seal.js";
 import { turn, Conversation, BrainDown, languageOf } from "./brain.js";
 import { Gate, Problem, spokenWhen } from "./tools.js";
 import { Ears, Mouth, Sentences, takeTag, hear, setFeelings } from "./voice.js";
-import { Sphere } from "./sphere.js";
+import { Sphere, GOLD } from "./sphere.js";
 
 const $ = (s, root = document) => root.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); for (const k of kids) if (k != null) e.append(k); return e; };
@@ -73,7 +73,7 @@ function main() {
   if (link.me?.kind && !NATIVE) KIND = link.me.kind;
   mouth = new Mouth(link.pass); ears = new Ears();
   sphere = new Sphere($("#orb"));
-  sphere.colour = link.value("set/look.colour")?.value || "#FF961E";
+  lookLikeTheLaptop();
   mouth.onLevel = (l) => { sphere.level = l; };
   mouth.onDone = () => {
     if (sphere.state === "speaking") sphere.state = "idle";
@@ -156,10 +156,17 @@ async function heardNative(b64, lang) {
   catch { sphere.state = "idle"; NATIVE?.speak?.("I couldn't hear that.", "en", "1"); }
 }
 
+function lookLikeTheLaptop() {   // the sphere's colour, as on the laptop: one colour, the mood of the answer, or the time of day
+  if (!sphere) return;
+  sphere.colour = link.value("set/look.colour")?.value || GOLD;
+  sphere.follow = link.value("set/look.follow")?.value || "one";
+}
+
 function speakPiece(piece, feels) {
   const [text, tag] = takeTag(piece);
   if (!text.trim()) return;
   current.named = tag || feels || current.named;
+  sphere.feeling = current.named || "calm";
   NATIVE?.mic?.("on");
   mouth.say(text, current.hindi, current.named);
   sphere.state = "speaking";
@@ -348,7 +355,7 @@ function where() {
 function render(kind) {
   if (!kind || kind === "note" || kind === "person") renderNotes();
   if (!kind || kind === "remind") { renderReminders(); nativeBells(); }
-  if (!kind || kind === "set") { if (sphere) sphere.colour = link.value("set/look.colour")?.value || "#FF961E"; }
+  if (!kind || kind === "set") lookLikeTheLaptop();
   if (!kind || kind === "more") renderMore();
 }
 
