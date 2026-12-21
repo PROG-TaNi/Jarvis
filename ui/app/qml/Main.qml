@@ -134,6 +134,7 @@ ApplicationWindow {
             SettingsPage { app: window }
             GuidePage { id: guide; app: window }
             NotebookPage { app: window }
+            PhonePage { app: window }
         }
     }
 
@@ -170,5 +171,6 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+6"; onActivated: window.page = 5 }
     Shortcut { sequence: "Ctrl+7"; onActivated: window.page = 6 }
     Shortcut { sequence: "Ctrl+8"; onActivated: window.page = 7 }
+    Shortcut { sequence: "Ctrl+9"; onActivated: window.page = 8 }
     Shortcut { sequence: "F1"; onActivated: window.page = 6 }
 }

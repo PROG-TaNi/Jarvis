@@ -581,6 +581,24 @@ So Jarvis will never send bulk messages, broadcasts, or messages to numbers that
 - **The friend (`core/friend.py`):** decides every 30 seconds from the clock, the battery and the time since the last key or mouse movement; no AI and no network. At most 4 times a day ("sometimes") or
   9 ("often"), at least 75 or 35 minutes apart. Quiet in calls, full screen, with the microphone off, or when nobody is there. About every fourth answer may end with an idea of its own.
 
+## The phone apps (added 2026-12-21)
+
+- **You asked for:** the same Jarvis on an iPhone XS Max and newer and on Android, in sync with the laptop: the same notebook, brain and context, each knowing which device it's on, each working
+  while the others are off and catching up later. An APK for Android, a web app for the iPhone, "and even more cool features". Smart home (IoT) later, not now.
+- **Shape:** one Cloudflare Worker with one SQLite Durable Object in your own free account (`phone/cloud`), the web app it serves (`phone/web`, also the Android app's screen), and a plain-Java
+  Android app built without Gradle (`phone/android/make.py`). No device runs an AI model; the phones use the same free services through the Worker, which holds the keys as secrets.
+- **Encryption:** one 32-byte key that only your devices have (AES-256-GCM). The cloud stores and forwards only locked envelopes. Pairing: a 12-character code, once, for 10 minutes; the phone
+  proves it knows the code (PBKDF2, 200,000 rounds) and gets the key wrapped with it. On the laptop the key is in `data/phone.key`, locked to your Windows account (DPAPI). Notifications are
+  locked twice: with that key, and by the Web Push standard (RFC 8291, checked against its worked example).
+- **Shared:** notebook, people, reminders, your name and home town, and the last 30 days of conversation. Never mail. Newest change wins; the other one is kept 30 days.
+- **From a phone to the laptop:** a request goes to the laptop's own Jarvis with all its rules; its questions come to the phone as Yes/No, silence is no. Tools that need the screen are refused while
+  the laptop is locked. Requests wait up to two days for a laptop that is off.
+- **iPhone:** added to the Home Screen from Safari (iOS 16.4+ for notifications). Listens only while open. Siri and Back Tap through a Shortcut that calls `/api/ask` with a pass of its own.
+- **Android:** "Hey Jarvis" on the phone itself (the same three openWakeWord models through ONNX Runtime, nothing sent until after the wake word), calls, SMS, alarms, timers, the torch, volume,
+  media keys, battery and place, reading and answering notifications, and using other apps through accessibility, never in banking, payment or password apps and never in password fields.
+  Reminders ring through Android's alarm clock, also with the app closed and after a restart. About 16 MB, arm64, Android 8 and newer.
+- **Later:** smart home, a morning briefing, place-based reminders, the Apple Watch, and a more human voice (Deepgram, if you add `DEEPGRAM_API_KEY`; the cloud already uses it when it's there).
+
 ## Build phases
 
 Jarvis stops after each phase, shows how to run it, and waits for you to test.

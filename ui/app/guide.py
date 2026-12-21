@@ -35,6 +35,8 @@ def sections(cfg) -> list[dict]:
         ("mail", "Gmail", "send", "Jarvis can search and read your Gmail, and write mails in Gmail on Comet. It never sends one without your yes.", _MAIL),
         ("notebook", "Notebook", "note", "Tell Jarvis what it should remember, and facts about you. It stays on this laptop, and you can read and change all of it on the "
          "Notebook page.", _NOTEBOOK),
+        ("phone", "Your phones", "phone", "The same Jarvis on your iPhone and your Android phone: one notebook, one list of people, the same reminders and conversation. "
+         "Each device keeps its own copy, so it works when the other is off, and they catch up when both are online.", _PHONE),
         ("friend", "Jarvis, your friend", "chat", "Jarvis has feelings you can hear, opinions, and an eye on how you're doing.", _FRIEND),
         ("pet", "Desktop pet", "spark", "Jarvis as a small companion on your desktop: a holographic sphere with rings, on top of all windows. It works with this app closed.", _PET),
         ("recordings", "Recordings", "mic", "Voice notes, lectures and meetings: Jarvis listens to the file and tells you what's in it.", _RECORDINGS),
@@ -155,6 +157,31 @@ _NOTEBOOK = [
           "Passwords, PINs and card numbers are refused."),
 ]
 
+_PHONE = [
+    _card("Set it up once", "It takes about ten minutes, and runs in your own free Cloudflare account. The Cloudflare key in .env needs the permission "
+          "\"Workers Scripts: Edit\" for this (Limits and new keys says how).", steps=(
+              "In the Jarvis folder, run: .venv\\Scripts\\python phone\\publish.py. It shows your phone app's address at the end.",
+              "Open the Phone page of this app and click Show a code.",
+              "iPhone: open the address in Safari, tap Share, then Add to Home Screen. Open Jarvis from the Home Screen and type the code.",
+              "Android: open the address in Chrome, download the Jarvis app, install it (allow it once), open it and scan or type the code.")),
+    _card("Reminders for another day", "They ring on the laptop and on every phone, even when the app or the laptop is off.",
+          ("Remind me tomorrow at 9 to call Rohan", "Remind me on Friday at 6 pm to pay the rent", "कल सुबह 8 बजे याद दिलाना कि दवाई लेनी है", "What are my reminders?")),
+    _card("From the laptop to your phone", "Jarvis asks before it sends a file. Passwords, keys and its own settings never go.",
+          ("Send this link to my phone: https://example.com", "Send the file report.pdf to my phone", "Ring my phone", "What did we talk about yesterday?")),
+    _card("From your phone to the laptop", "Say what you want on the phone: \"lock my laptop\", \"mail me the report from Downloads\", \"what is the laptop doing?\". "
+          "The laptop's Jarvis does it with the same rules, and asks its question on your phone. If the laptop is off, it waits until it's on, and tells you."),
+    _card("Siri and Back Tap (iPhone)", "Ask Jarvis without opening the app.", steps=(
+        "In the phone app, open More and tap Make a Siri shortcut. It shows your address and a pass.",
+        "In Apple's Shortcuts app, make a shortcut called Ask Jarvis: Dictate Text, then Get Contents of URL (the address, Method POST, Header "
+        "Authorization: Bearer and the pass, Request Body JSON with text = Dictated Text), then Speak Text.",
+        "Say \"Hey Siri, Ask Jarvis\". For Back Tap: Settings, Accessibility, Touch, Back Tap, Double Tap, Ask Jarvis.")),
+    _card("Android: more it can do", "Say \"Hey Jarvis\" while another app is open, read and answer notifications, calls, text messages, WhatsApp, alarms, the torch, "
+          "and using any app for you. Each needs a permission, which the app's More page lists. It never touches banking or payment apps or password fields, and asks "
+          "before it sends, pays, buys, posts or deletes anything."),
+    _card("Safety", "Everything shared is locked with a key that only your devices have; the cloud only stores locked envelopes. Your mail never goes to the phones. "
+          "Lost a phone? Remove it on the Phone page: it can't get in any more, and wipes itself when it next goes online."),
+]
+
 _PET = [
     _card("Switch it on", "By voice, in Settings > General, or with a right-click on Jarvis's icon by the clock. It then comes back every time Jarvis starts, where you left it.",
           ("Show the desktop pet", "Hide the desktop pet", "डेस्कटॉप पेट दिखाओ")),
@@ -245,6 +272,11 @@ _KEYS = [
               "Click \"Open Cloudflare\" and sign in, or sign up for the free plan.", "On the Workers AI page, click \"Use REST API\".",
               "Click \"Create a Workers AI API Token\", then \"Create API Token\", and copy it.", f"{_KEY_FILE} Paste it right after CLOUDFLARE_API_TOKEN=",
               "Copy the \"Account ID\" from the same Cloudflare page and paste it after CLOUDFLARE_ACCOUNT_ID=", _RESTART), file=True),
+    _card("Cloudflare for your phones", "The phone apps live in your Cloudflare account too, so the same token needs one more permission. The token stays the same.",
+          link=("Open your tokens", "https://dash.cloudflare.com/profile/api-tokens"), steps=(
+              "Click \"Open your tokens\" and sign in.", "Next to your Workers AI token, click the three dots, then Edit.",
+              "Under Permissions, click \"+ Add more\" and choose: Account, Workers Scripts, Edit.", "Click \"Continue to summary\", then \"Update token\".",
+              "In the Jarvis folder, run: .venv\\Scripts\\python phone\\publish.py")),
     _card("Google Gemini", "More answers, also about pictures. Google may use what you send on the free plan to improve its products, so Jarvis goes there only when Groq and "
           "Cloudflare are used up, and never with your mails or resumes.", key="gemini", link=("Open Gemini", KEY_PAGES["gemini"]), steps=(
               "Click \"Open Gemini\" and sign in with Google.", "Click \"Create API key\" and copy it.", f"{_KEY_FILE} Paste it right after GEMINI_API_KEY=", _RESTART), file=True),

@@ -12,6 +12,7 @@ Item {
         { page: 7, glyph: Theme.glyphs.note, text: "Notebook" },
         { page: 3, glyph: Theme.glyphs.activity, text: "Activity" },
         { page: 4, glyph: Theme.glyphs.camera, text: "Camera" },
+        { page: 8, glyph: Theme.glyphs.phone, text: "Phone" },
         { page: 5, glyph: Theme.glyphs.settings, text: "Settings" },
         { page: 6, glyph: Theme.glyphs.help, text: "Guide" }
     ]

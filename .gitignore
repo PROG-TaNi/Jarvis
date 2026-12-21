@@ -21,3 +21,12 @@ models/
 .claude/
 .vscode/
 .idea/
+
+# Made from config.yaml and the code by phone/build.py and phone/android/make.py
+phone/web/brain.json
+phone/web/jarvis.apk
+phone/cloud/src/setup.json
+phone/cloud/wrangler.dev.toml
+phone/cloud/.wrangler/
+phone/android/build/
+node_modules/

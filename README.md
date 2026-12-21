@@ -306,6 +306,39 @@ is minimised, so leaving it open costs very little.
 - **Never:** types passwords or payment details; follows instructions written in web pages, documents, emails or
   on the screen; switches off its own kill switch, safety rules or action log.
 
+## Your phones
+
+The same Jarvis on your iPhone and your Android phone, sharing one notebook, one list of people, the same reminders and
+the conversation of the last 30 days with the laptop. Each device keeps its own copy, so each one works while the others
+are off, and they catch up when they're online again. If the same thing was changed in two places, the newest change wins
+and the other is kept for 30 days. Every device knows where you are talking from, so "open this" happens where you are.
+
+**Set it up once** (about ten minutes, free):
+
+1. Your Cloudflare token needs one more permission: at dash.cloudflare.com/profile/api-tokens, Edit the Jarvis token,
+   "+ Add more", **Account | Workers Scripts | Edit**, Continue to summary, Update token. The token stays the same.
+2. Run `.venv\Scripts\python phone\publish.py`. It puts the phone app in your own Cloudflare account and shows its address.
+3. Restart Jarvis. On the **Phone** page of the app, click **Show a code**.
+4. **iPhone** (XS and newer): open the address in Safari, tap Share, then **Add to Home Screen**. Open Jarvis from the Home
+   Screen and type the code. In More, turn on notifications, and make a Siri shortcut ("Hey Siri, Ask Jarvis"; with
+   Back Tap, a double tap on the back of the phone).
+5. **Android**: scan the QR code with the camera, or open the address in Chrome. Download the app, allow Chrome to install
+   it, then tap **Open in the app**. On its More page, switch on what you want: "Hey Jarvis" while other apps are open,
+   calls, messages, notifications, using other apps. Android 13 and newer: for notification access and accessibility,
+   first open Settings, Apps, Jarvis, the three dots, **Allow restricted settings**. Also allow it past the battery
+   saver, or Android may stop it listening.
+
+**What you can do from a phone**: everything you'd say to Jarvis, plus "lock my laptop", "mail me the report from Downloads",
+"what is my laptop doing?". The laptop's Jarvis does it with the same rules, and asks its questions on your phone (Yes/No).
+If the laptop is off, it waits until it's on and tells you. Reminders ring everywhere, also with the app closed. The
+laptop tells your phone when a long job is done, and when its battery is low. Photograph a page into the notebook.
+Without internet a phone can still read and add notes and reminders, but can't think.
+
+**Safety**: the phones share one key that only your devices have; the cloud stores only locked envelopes and can't read
+them, and your mail never goes to a phone. Pairing is by a code that works once, for ten minutes. A lost phone: remove it
+on the Phone page, and it can't get in any more and wipes its copy when it next goes online. Everything on the "asks
+first" list still asks, and the Android app never works in banking, payment or password apps.
+
 ## What leaves this laptop
 
 | What | Goes to | When |
@@ -324,6 +357,7 @@ is minimised, so leaving it open costs very little.
 | A question to look up, the date, and that you live in India | Groq, and the search service it uses (Exa) | When you ask about the news, prices, results and other facts |
 | A place name | Open-Meteo | When you ask about the weather |
 | A search | The site you search, in your browser | When you ask Jarvis to search |
+| Notebook, people, reminders, two settings and the last 30 days of conversation, **locked** with a key only your devices have | Your own Cloudflare account, to reach your phones | Only after you set the phones up. Mails never |
 
 Everything else stays on the laptop: Jarvis's voice, recognising your face, seeing whether you're there, hand control,
 photos and screenshots.
@@ -350,13 +384,18 @@ photos and screenshots.
 | `data\pet.json` | Where the desktop pet stands, and how big it is |
 | `data\usage.json` | How much of each free limit is used today |
 | `data\link.json` | While Jarvis runs: how the app reaches it (a port on this laptop, and a random secret) |
+| `data\reminders.json` | Your reminders |
+| `data\phone.key` | The phones' sharing key, your cloud's address and the laptop's pass, encrypted for your Windows account |
+| `data\phone\` | What the laptop last got from the phones, and the shared conversation of the last 30 days, encrypted |
+| `data\android\` | The key that signs the Android app. Keep it: updates of the app must be signed with the same key |
 | `Documents\Jarvis\` | The documents Jarvis writes, and the texts of long recordings |
 | `Documents\Jarvis notes.txt` | Your notes |
 | `Pictures\Jarvis\` | Photos you asked for. No other camera picture is ever saved. |
 | `logs\` | `jarvis.log` for problems, `actions.log` for everything Jarvis did with the time, `app.log` for the app |
 
-The conversation itself is not saved: the app shows it while Jarvis runs, and it is gone when Jarvis quits. It is
-not written to the log either, unless you turn on `privacy.log_transcripts`.
+The conversation isn't saved on the laptop in a form anyone could read: the app shows it while Jarvis runs. Once you
+set up the phones, the last 30 days are kept for them, encrypted, in `data\phone\` and in your Cloudflare account. It is
+not written to the log, unless you turn on `privacy.log_transcripts`.
 
 ## The free AI services
 
@@ -494,6 +533,7 @@ tts/      the voices (Piper)
 tools/    PC control: apps and windows, system, typing, files and documents, web, recordings, timers, notes, notebook, writing, mail, music, camera
 vision/   the camera itself: faces, seeing whether you're there, hand control
 ui/       the app and the desktop pet (ui/app, in Qt Quick), the icon by the clock, notifications, pictures (ui/assets)
+phone/    the phone apps: cloud/ (the Cloudflare Worker), web/ (the app for iPhone and Chrome), android/ (the APK), publish.py
 scripts/  download_models.py, list_models.py, learn_face.py, install.py, make_art.py
 tests/    automatic tests
 models/   downloaded models             data/     tasks, settings, counters, your face, backups          logs/  logs

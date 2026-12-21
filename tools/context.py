@@ -29,6 +29,7 @@ class Context:
         from tools.mailbox import Mailbox
         from tools.notebook import Notebook
         from tools.people import People
+        from tools.reminders import Reminders
         from tools.timers import Timers
 
         self.cfg, self._data = cfg, data
@@ -40,6 +41,10 @@ class Context:
         self.mail_ids = MailIds(cfg, data / "mail_ids.json")   # the addresses you send from
         self.notebook = Notebook(data / "notebook.json")  # what you asked Jarvis to remember, and facts about you
         self.people = People(data / "people.json")        # who you write to, and their mail IDs
+        self.reminders = Reminders(data / "reminders.json", lambda item: self.ring(item))   # also for another day; shared with your phones
+        self.ring: Callable[[dict], None] = lambda item: None   # a reminder is due
+        self.phone = None                                 # the link to your phones (core/cloud.py), if there is one
+        self.remote = ""                                  # "iPhone" while a request from a paired phone is being handled
         self.draft = None                                 # the mail that is being written (tools/letters.py)
         self.mailbox = Mailbox(cfg)                       # your Gmail, read-only; connects when it's needed
         self.one_resume = asyncio.Lock()                  # they are made one after the other, to spare Word and the AI's free limits

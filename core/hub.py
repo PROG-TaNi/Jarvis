@@ -3,7 +3,8 @@
 The hub stands in for the console window. It keeps the latest state and sends every change to the app
 through core/link.py. While no app is connected it does no work beyond keeping its lists, so it costs nothing.
 Nothing here leaves the laptop. Tasks (your requests, and the steps Jarvis took for them) are kept in
-data/tasks.json so the app can show them after a restart; the conversation itself is never written to disk.
+data/tasks.json so the app can show them after a restart. The conversation is only written down for your phones (once
+they are set up), and then only encrypted: see core/cloud.py.
 """
 from __future__ import annotations
 
@@ -52,6 +53,7 @@ class Hub:
         self.cfg, self._echo, self.settings = cfg, echo, settings
         self._data, self._logs = data, logs
         self.assistant = None                     # set by attach()
+        self.cloud = None                         # the line to your phones (core/cloud.py)
         self.brain = None
         self.ears = None
         self.paused = False                       # the microphone is off
@@ -273,7 +275,8 @@ class Hub:
                 "documents": [self._document(e) for e in (context.library.all() if context else [])],
                 "activity": list(self.activity)[-200:], "timers": self._timers(), "usage": self._usage(), "health": self._health(),
                 "settings": self.settings.public() if self.settings else {}, "info": self._info(),
-                "camera": context.eyes.status if context and context.eyes else {}, "notebook": context.notebook.all() if context else [], "people": context.people.all() if context else []}
+                "camera": context.eyes.status if context and context.eyes else {}, "notebook": context.notebook.all() if context else [], "people": context.people.all() if context else [],
+                "phone": self.cloud.status() if self.cloud else {}}
 
     async def run(self) -> None:
         """Keep a connected app up to date: the state ten times a second, the rest once a second."""

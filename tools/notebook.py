@@ -76,7 +76,7 @@ class Notebook:
         if old is None:
             if len(self._items) >= _MOST:
                 raise ValueError("the notebook is full")
-            old = {"id": f"n{int(time.time() * 1000)}{len(self._items)}"}
+            old = {"id": id or f"n{int(time.time() * 1000)}{len(self._items)}"}
             self._items.append(old)
         old.update(about=about, text=text, at=time.time())
         self._write()

@@ -29,6 +29,10 @@ from tools.base import TOOLS, Both, Call, Check, Level, Problem, Result, Tool, t
 
 log = logging.getLogger("jarvis.gate")
 
+# While Windows is locked, a paired phone may still use the tools that don't need anyone at the screen: mail, files, documents,
+# music, power. Not these, and not the camera, which would look at whoever is in the room.
+NEEDS_THE_SCREEN = frozenset(("tools.hands", "tools.browser", "tools.forms", "tools.apps", "tools.camera", "tools.win", "tools.word"))
+
 
 def _start_thread(left_behind: threading.Event) -> None:
     """Windows audio, search and accessibility all need this once per thread."""
@@ -129,7 +133,7 @@ class Gate:
             if call.args is None:
                 raise Problem("the arguments were not valid JSON")
             args = tidy_arguments(t, args)
-            if not t.when_locked and win.locked():
+            if not t.when_locked and win.locked() and not (self.context.remote and t.run.__module__ not in NEEDS_THE_SCREEN):
                 approved = "refused by the rules"
                 return Result(("The laptop is locked. Unlock it first, then I can do that.", "लैपटॉप लॉक है। पहले उसे अनलॉक करना होगा।"),
                               ok=False, data="Refused: Windows is locked, so this could be anybody talking.", end=True)

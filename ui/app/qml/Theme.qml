@@ -30,7 +30,7 @@ QtObject {
 
     // Segoe Fluent Icons; the names match core/describe.py
     readonly property var glyphs: ({
-        help: "\uE897", eye: "\uE7B3", face: "\uE77B", hand: "\uE7C9",
+        help: "\uE897", phone: "\uE8EA", eye: "\uE7B3", face: "\uE77B", hand: "\uE7C9",
         open: "", window: "", app: "", search: "", read: "", edit: "", doc: "",
         undo: "", note: "", keyboard: "", mic: "", micOff: "", mouse: "", clipboard: "",
         volume: "", brightness: "", media: "", wifi: "", health: "", camera: "", power: "",

@@ -9,7 +9,7 @@ import re
 import unicodedata
 from typing import Iterable
 
-from tools import apps, browser, camera, files, hands, mail, music, notebook, people, recordings, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
+from tools import apps, browser, camera, files, hands, mail, music, notebook, people, phone, recordings, reminders, resume, system, timers, web, writer   # noqa: F401  (importing them registers the tools)
 from tools.base import TOOLS, Call
 
 GROUPS = {
@@ -24,6 +24,8 @@ GROUPS = {
     "system": "volume, brightness, media, Wi-Fi, battery and speed, screenshot, lock, sleep, shut down",
     "hands": "type, press keys, click, scroll, clipboard, dictation",
     "timers": "timers and short reminders",
+    "reminders": "reminders for a certain day and time, also days ahead; list or cancel them",
+    "phone": "the user's phones: send a text, link or file to the phone, ring it to find it; look back at earlier conversations",
     "writer": "write a whole document, report, essay, letter or notes in the background",
     "resume": "make a resume for a job, in the design of one the user has",
     "camera": "look through the webcam, photos, the user's face, hand control, locking when the user leaves",
@@ -56,6 +58,10 @@ _HINTS = {name: re.compile(unicodedata.normalize("NFC", pattern), re.I | re.X) f
     "music": r"""\b(play|plays|playing|songs?|music|spotify|albums?|playlists?|singers?|listen\ to|gaa?n[ae]|baja\w*|suna\ ?do|sunao)\b|गाना|गाने|बजा|चलाओ|स्पॉ?टि|संगीत|म्यूज़िक|म्यूजिक""",
     "notebook": r"""\b(remember\w*|forget|forgot|notebook|about\ me|how\ old|(did|am|was)\ i|(my|i)\ (name|am|was|did|live|work|stud\w*|birthday|college)|my\ (age|birthday|name|college|degree)|yaad|bhool\w*|mera|meri|mere)\b|याद|भूल|नोटबुक|मेरा|मेरी|मेरे""",
     "timers": r"""\b(timers?|alarms?|remind\w*|minutes?|hours?|seconds?|wake\ me|countdown|(long|much\ time|time)\ (is\ )?left|yaad)\b|टाइमर|अलार्म|मिनट|घंट|सेकंड|याद""",
+    "reminders": r"""\b(remind\w*|reminders?|don'?t\ let\ me\ forget|tomorrow|tonight|morning|evening|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next\ week|at\ \d|kal|parso|subah|shaam|yaad)\b
+        |याद|रिमाइंड|कल|परसों|सुबह|शाम|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार""",
+    "phone": r"""\b(phones?|mobiles?|iphone|android|ring\ (it|my)|find\ my|earlier|yesterday|last\ (time|week)|we\ (talked|spoke|discussed)|(did|what)\ i\ (say|ask)|conversations?)\b
+        |फ़ोन|फोन|मोबाइल|पिछली\ बार|कल\ क्या|बात\ की""",
     "writer": r"""\b(write|draft|compose|likh\w*)\b|\b(essays?|articles?|stor(y|ies)|speech|blog|proposal)\b
         |\b(make|create|prepare|generate|bana\w*)\b.{0,25}\b(documents?|docs?|reports?|letters?|notes|plan|summary)\b|लिख|निबंध|लेख|रिपोर्ट बना|डॉक्यूमेंट बना""",
     "resume": r"""\b(resume(?!\ (the\ |my\ )?(music|songs?|video|movie|playing|playback|timer|it\b))s?|r[ée]sumés?|cvs?|bio-?data|jd|job\ (descriptions?|posts?|postings?|ads?))\b

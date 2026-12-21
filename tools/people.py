@@ -55,7 +55,7 @@ class People:
             raise ValueError(f"{short(mail, 40) or 'that'} isn't a whole mail ID, like name@example.com")
         old = next((i for i in self._items if id and i["id"] == id), None) or next((i for i in self._items if normalise(i["name"]) == normalise(name)), None)
         if old is None:
-            old = {"id": f"p{int(time.time() * 1000)}{len(self._items)}"}
+            old = {"id": id or f"p{int(time.time() * 1000)}{len(self._items)}"}
             self._items.append(old)
         old.update(name=name, mail=mail, at=time.time())
         self._items = [i for i in self._items if i is old or normalise(i["name"]) != normalise(name)]   # renamed to someone who is there already

@@ -56,6 +56,12 @@ class Conversation:
         while len(self._turns) > 1 and sum(t.size() for t in self._turns) > self.MAX_CHARS:
             del self._turns[0]
 
+    def elsewhere(self, said: str, answer: str, device: str) -> None:
+        """A turn on another of your devices a moment ago, so "and tomorrow?" makes sense here too."""
+        if said.strip():
+            self.you_said(f"[Said on their {device} a moment ago.]\n\n{said}")
+            self.jarvis_said(answer)
+
     def used(self, calls: list[Call], said: str = "") -> Step:
         """Tools are about to be used. Fill in the results of the Step this returns."""
         for call in calls:

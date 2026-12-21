@@ -106,6 +106,7 @@ async def run_voice(cfg, options: Options) -> int:
 
     eyes = Eyes(cfg, booster=booster)
     assistant.context.eyes, assistant.context.settings = eyes, settings
+    cloud = _phones(cfg, assistant, settings, notifier, hub)
 
     # the app and the icon by the clock
     hub.attach(assistant, brain=brain, ears=ears)
@@ -118,7 +119,8 @@ async def run_voice(cfg, options: Options) -> int:
     settings.listeners.append(controls.apply)
     hub.on_command.update(pause=lambda m: controls.pause(bool(m.get("on"))), talk=lambda m: assistant.talk(),
                           quit=lambda m: assistant.post(Quit()), preview=lambda m: controls.preview(str(m.get("voice", ""))),
-                          try_feeling=lambda m: controls.try_feeling(str(m.get("feeling", ""))))
+                          try_feeling=lambda m: controls.try_feeling(str(m.get("feeling", ""))),
+                          phone_invite=lambda m: _invite(cloud), phone_remove=lambda m: cloud.remove(str(m.get("id", ""))))
     assistant.context.show_app = controls.show_app
     tray = None
     if options.tray and not options.feed:
@@ -134,7 +136,7 @@ async def run_voice(cfg, options: Options) -> int:
         if not await asyncio.to_thread(tray.begin):
             tray = None
     controls.tray = tray
-    watching = [asyncio.create_task(hub.run()), asyncio.create_task(controls.watch()), asyncio.create_task(lookout.run())]
+    watching = [asyncio.create_task(hub.run()), asyncio.create_task(controls.watch()), asyncio.create_task(lookout.run()), asyncio.create_task(cloud.run())]
     if not options.feed:
         watching.append(asyncio.create_task(Friend(assistant, notifier, cfg, DATA / "friend.json", quiet=lambda: hub.paused).run()))
 
@@ -368,6 +370,30 @@ def _eyes_for_text(cfg, assistant, booster):
     eyes = Eyes(cfg, booster=booster)
     assistant.context.eyes, assistant.context.settings = eyes, Settings(cfg, DATA / "settings.json")
     return eyes, Lookout(eyes, assistant, Notes())
+
+
+def _phones(cfg, assistant, settings, notifier, hub):
+    """The line to your phones, and reminders, which ring here and there."""
+    from core.cloud import Cloud
+    from tools.reminders import ring_words
+
+    cloud = Cloud(cfg, assistant, DATA, settings, notifier)
+    cloud.watch()
+    cloud.tidy()
+
+    def ring(item: dict) -> None:
+        words = ring_words(item)
+        assistant.announce(words)
+        notifier.show(words[0])
+    assistant.context.ring = ring
+    assistant.context.reminders.plan()
+    hub.cloud = cloud
+    cloud.listeners.append(lambda: hub.send({"type": "phone", "item": cloud.status()}))
+    return cloud
+
+
+async def _invite(cloud) -> dict:
+    return {"type": "phone_code", "item": await cloud.invite()}
 
 
 def _models_present(cfg) -> bool:

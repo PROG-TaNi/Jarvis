@@ -54,6 +54,37 @@ class Typed:
 
 
 @dataclass
+class FromPhone:
+    """A request from a paired phone. It is answered there: the laptop stays silent."""
+    text: str
+    device: str
+    said: Callable[[str, str], None]
+    ask: Callable[[str], Awaitable[bool]]
+    done: asyncio.Future
+    language: str = ""
+
+
+class _Relay:
+    """Takes the place of the voice while a phone is being answered: the words go to the phone."""
+
+    first_sound_at = None
+    stopped = False
+
+    def __init__(self, said: Callable[[str, str], None]):
+        self._said, self.heard, self.language = said, "", "en"
+
+    def say(self, text: str, feels: str = "") -> None:
+        self.heard = f"{self.heard} {text}".strip()
+        try:
+            self._said(text, feels)
+        except Exception:  # noqa: BLE001  (the line to the phone is not a reason to stop working)
+            log.exception("the phone couldn't be told")
+
+    async def finished(self) -> None:
+        return None
+
+
+@dataclass
 class Timing:
     """Where the time went between your last word and Jarvis's first. All in perf_counter seconds."""
     stopped: float | None = None       # you stopped talking
@@ -151,6 +182,9 @@ class Assistant:
         self._was_locked = False
         self._interrupting = False
         self._language = "en"
+        self._relay: _Relay | None = None                  # a phone is being answered
+        self._phone_ask: Callable[[str], Awaitable[bool]] | None = None
+        self.on_turn: Callable[[str, str, str], None] = lambda said, answer, device: None   # for the phones: a turn ended
         self.stage = ""   # "hearing" while your words are turned into text, "thinking" while the answer is worked out
         self.timings: deque[Timing] = deque(maxlen=200)
 
@@ -187,6 +221,12 @@ class Assistant:
         """Something you clicked in the app or in the menu by the clock, instead of saying it."""
         await self.gate.lift_stop()
         return await self.gate.run(call, by="you")
+
+    async def from_phone(self, text: str, device: str, said: Callable[[str, str], None], ask: Callable[[str], Awaitable[bool]], language: str = "") -> str:
+        """A request from a paired phone (core/cloud.py). `said` gets the answer piece by piece; `ask` puts a question on the phone."""
+        done = asyncio.get_running_loop().create_future()
+        self.post(FromPhone(text, device, said, ask, done, language))
+        return await done
 
     def answer_question(self, yes: bool) -> None:
         """The app's Yes or No button."""
@@ -238,6 +278,10 @@ class Assistant:
                 self._rest()
         elif isinstance(event, Typed):
             await self._from_app(event.text)
+        elif isinstance(event, FromPhone):
+            self._drop_early()
+            await self._cancel_turn()
+            self._turn = asyncio.create_task(self._guarded(self._phone_turn(event)))
         elif isinstance(event, Killed):
             self._drop_early()
             if self._reply_to_question:
@@ -306,6 +350,18 @@ class Assistant:
             self.ears.rest()   # it may have been waiting for a follow-up
         self._console.you(text)
         self._turn = asyncio.create_task(self._guarded(self._typed_turn(text)))
+
+    async def _phone_turn(self, e: FromPhone) -> None:
+        self._relay, self._phone_ask, self.context.remote = _Relay(e.said), e.ask, e.device
+        self._console.you(f"({e.device}) {e.text}")
+        answer = ""
+        try:
+            await self.answer(e.text, e.language or language_of(e.text), Timing(stopped=time.perf_counter()))
+            answer = self._relay.heard
+        finally:
+            self._relay, self._phone_ask, self.context.remote = None, None, ""
+            if not e.done.done():
+                e.done.set_result(answer)
 
     async def _typed_turn(self, text: str) -> None:
         await self.answer(text, language_of(text), Timing(stopped=time.perf_counter()))
@@ -402,10 +458,11 @@ class Assistant:
     async def _answer(self, text: str, language: str, timing: Timing | None, uncertain: bool) -> str:
         timing = timing or Timing()
         self._language = "hi" if language == "hi" or is_hinglish(text) else "en"
-        if (locked := win.locked()) != self._was_locked:   # behind the lock screen, anybody could be asking what you talked about
+        if not self._relay and (locked := win.locked()) != self._was_locked:   # behind the lock screen, anybody could be asking what you talked about
             self._was_locked = locked
             self.chat.forget_everything()
-        self.chat.you_said(text)
+        self.chat.you_said(f"[Said on their {self.context.remote}, away from the laptop: they can't see its screen or hear it. Answer for the phone.]\n\n{text}"
+                           if self._relay else text)
         self._begin_speech()
         self._spoke = False
         sentences, reply, outcome, model = SentenceStream(), "", "answered", None
@@ -454,7 +511,7 @@ class Assistant:
         return outcome
 
     def _begin_speech(self):
-        self._speech = self._mouth.begin()
+        self._speech = self._relay or self._mouth.begin()
         self._speech.language = self._language
         return self._speech
 
@@ -492,6 +549,11 @@ class Assistant:
             self._console.note(f"{timing}, {model.id if model else 'no AI needed'}")
         log.info("answered by %s: %s", model.key if model else "Jarvis itself", timing)
         log_action("answered", model=model.key if model else None, **({"seconds": round(timing.total, 2)} if timing.total else {}))
+        if not self.chat.private:   # your mail never goes to the phones this way
+            try:
+                self.on_turn(text, feeling.take_tag(reply)[0].strip(), self.context.remote)
+            except Exception:  # noqa: BLE001
+                log.exception("the turn couldn't be shared")
         if self._cfg.get("privacy.log_transcripts", False):
             log.info("you: %s | jarvis: %s", text, feeling.take_tag(reply)[0])
 
@@ -504,6 +566,12 @@ class Assistant:
     async def confirm(self, words: Both) -> bool:
         """Ask out loud, in the window and in a notification. Only a clear yes counts; silence means no."""
         question = words[self._language == "hi"]
+        if self._phone_ask:   # asked from the phone: the question goes there, and silence still means no
+            self._console.asking(question, 120)
+            try:
+                return await self._phone_ask(question)
+            finally:
+                self._console.asked()
         take_away = self._notifier.ask(question, lambda yes: self._loop and self._loop.call_soon_threadsafe(self._clicked, yes))
         try:
             for attempt in (question, line("yes_or_no", self._language)):

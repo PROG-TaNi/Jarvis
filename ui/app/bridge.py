@@ -58,6 +58,7 @@ class Bridge(QObject):
     toast = Signal(str)
     showRequested = Signal()
     hideRequested = Signal()
+    phoneChanged = Signal()       # the paired phones, and the code for a new one
     renew = Signal()              # Jarvis was started again and this program's own files are newer than it: time for a new one
 
     def __init__(self, *, demo: bool = False, start_jarvis: bool = True, name: str = "jarvis-app", parent=None):
@@ -70,6 +71,8 @@ class Bridge(QObject):
         self.facts = ItemModel(_NOTES, parent=self)                     # the notebook: about you,
         self.notes = ItemModel(_NOTES, newest_first=True, parent=self)  # and what to remember
         self.people = ItemModel(_PEOPLE, parent=self)                   # who you write to
+        self._phone: dict = {}                                          # core/cloud.py status(): ready, online, url, devices
+        self._phone_code: dict = {}                                     # {code, link, qr, until} or {error}
         self.usage = ItemModel(_USAGE, key="key", parent=self)
         self.voices = ItemModel(_VOICES, key="name", parent=self)
         self._state, self._state_text, self._level = "asleep", "Jarvis is asleep", 0.0
@@ -176,6 +179,8 @@ class Bridge(QObject):
             self.usage.refresh(_usage(m.get("usage", [])))
             self._set_notebook(m.get("notebook") or [])
             self.people.refresh(m.get("people") or [])
+            self._phone = m.get("phone") or {}
+            self.phoneChanged.emit()
             self._question = m.get("question")
             self._apply_settings(m.get("settings") or {})
             self._health, self._info = m.get("health") or {}, m.get("info") or {}
@@ -218,6 +223,12 @@ class Bridge(QObject):
             self._set_notebook(m.get("items") or [])
         elif kind == "people":
             self.people.refresh(m.get("items") or [])
+        elif kind == "phone":
+            self._phone = m.get("item") or {}
+            self.phoneChanged.emit()
+        elif kind == "phone_code":
+            self._phone_code = m.get("item") or {}
+            self.phoneChanged.emit()
         elif kind == "show":
             self.showRequested.emit()
         elif kind == "hide":
@@ -557,6 +568,30 @@ class Bridge(QObject):
     @Slot(str)
     def dropPerson(self, uid: str) -> None:
         self._send({"cmd": "drop_person", "id": uid})
+
+    @Slot()
+    def addPhone(self) -> None:
+        """A code (and QR code) for pairing a phone, valid for ten minutes."""
+        self._phone_code = {"waiting": True}
+        self.phoneChanged.emit()
+        self._send({"cmd": "phone_invite"})
+
+    @Slot()
+    def hidePhoneCode(self) -> None:
+        self._phone_code = {}
+        self.phoneChanged.emit()
+
+    @Slot(str)
+    def removePhone(self, uid: str) -> None:
+        self._send({"cmd": "phone_remove", "id": uid})
+
+    @Property("QVariantMap", notify=phoneChanged)
+    def phone(self) -> dict:
+        return self._phone
+
+    @Property("QVariantMap", notify=phoneChanged)
+    def phoneCode(self) -> dict:
+        return self._phone_code
 
     @Slot(str)
     def tryFeeling(self, feeling: str) -> None:

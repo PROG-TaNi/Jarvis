@@ -2,11 +2,13 @@
 
   hud/   the cyan rings around Jarvis, and the window's backdrop
   jarvis.ico / jarvis.png and tray-*.ico   the purple logo on a transparent background: the app icon and the icons by the clock
+  phone/web/*.png, phone/android/res/      the same logo for the phone apps (Home Screen, app icon, notifications)
 
 Jarvis itself, the sphere, isn't a picture: ui/app/holo.py draws it live.
 
     .venv\\Scripts\\python scripts\\make_art.py           # everything
     .venv\\Scripts\\python scripts\\make_art.py --logo    # only the logo
+    .venv\\Scripts\\python scripts\\make_art.py --phone   # only the phone icons
 """
 from __future__ import annotations
 
@@ -181,7 +183,39 @@ def save_icon(image: Image.Image, path: Path, sizes: list[int]) -> None:
     frames[-1].save(path, format="ICO", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
 
 
+PHONE_BACK = (3, 11, 23)   # the phone app's dark blue
+
+
+def _on_dark(logo: Image.Image, size: int, fill: float) -> Image.Image:
+    """The logo in the middle of a dark square: phones fill see-through corners with black anyway."""
+    back = Image.new("RGBA", (size, size), PHONE_BACK + (255,))
+    s = round(size * fill)
+    back.alpha_composite(logo.resize((s, s), Image.LANCZOS), ((size - s) // 2, (size - s) // 2))
+    return back.convert("RGB")
+
+
+def phone_icons() -> None:
+    """The laptop's logo for the phones: the web app (iPhone Home Screen, Chrome) and the Android app."""
+    web, res = ROOT / "phone" / "web", ROOT / "phone" / "android" / "res"
+    logo = icon("ready", 1024)
+    logo.resize((256, 256), Image.LANCZOS).save(web / "logo.png", optimize=True)            # inside the app
+    for size in (192, 512):
+        _on_dark(logo, size, 0.86).save(web / f"icon-{size}.png", optimize=True)            # "any": the logo large
+    _on_dark(logo, 512, 0.72).save(web / "icon-maskable-512.png", optimize=True)            # "maskable": inside the safe circle
+    _on_dark(logo, 180, 0.84).save(web / "apple-touch-icon.png", optimize=True)              # the iPhone Home Screen
+    (res / "drawable-nodpi").mkdir(parents=True, exist_ok=True)
+    front = Image.new("RGBA", (432, 432), (0, 0, 0, 0))                                      # Android's adaptive icon: 108 dp,
+    front.alpha_composite(logo.resize((280, 280), Image.LANCZOS), (76, 76))                  # the logo within the 66 dp that always shows
+    front.save(res / "drawable-nodpi" / "icon_front.png", optimize=True)
+    alpha = logo.resize((96, 96), Image.LANCZOS).getchannel("A").point(lambda a: 255 if a > 140 else 0)
+    Image.merge("RGBA", (Image.new("L", (96, 96), 255),) * 3 + (alpha,)).save(res / "drawable-nodpi" / "dot.png", optimize=True)   # notifications: white only
+
+
 def main() -> int:
+    if "--phone" in sys.argv[1:]:
+        phone_icons()
+        print("phone icons saved")
+        return 0
     if "--logo" not in sys.argv[1:]:
         (ASSETS / "hud").mkdir(parents=True, exist_ok=True)
         for name, image in rings().items():
@@ -193,7 +227,8 @@ def main() -> int:
     big.resize((256, 256), Image.LANCZOS).save(ASSETS / "jarvis.png")
     for state in ("ready", "busy", "paused"):
         save_icon(icon(state), ASSETS / f"tray-{state}.ico", [16, 20, 24, 32, 40, 48, 64])
-    print("pictures saved in", ASSETS)
+    phone_icons()
+    print("pictures saved in", ASSETS, "and phone/")
     return 0
 
 
